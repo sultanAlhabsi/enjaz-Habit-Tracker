@@ -2,7 +2,7 @@ import React from 'react';
 import { View, StyleSheet, Pressable } from 'react-native';
 import dayjs from 'dayjs';
 import { Text } from '../common/AppText';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { ProgressBar } from '../common/ProgressBar';
 import { useTheme } from '../../theme/ThemeContext';
 import { formatArabicDate, toArabicNumerals } from '../../utils/habitUtils';

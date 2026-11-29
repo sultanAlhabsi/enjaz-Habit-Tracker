@@ -7,7 +7,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { Text } from '../common/AppText';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import dayjs from 'dayjs';
 import { useTheme } from '../../theme/ThemeContext';
 import { formatArabicDate, toArabicNumerals } from '../../utils/habitUtils';
