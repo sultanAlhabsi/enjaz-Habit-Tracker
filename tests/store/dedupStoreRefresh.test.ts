@@ -70,7 +70,12 @@ jest.mock('../../src/services/syncService.ts', () => ({
 }));
 
 import * as db from '../../src/services/database.ts';
+import { rescheduleAllHabitReminders } from '../../src/services/notificationService.ts';
 import { useHabitStore } from '../../src/store/useHabitStore.ts';
+
+const rescheduleMock = rescheduleAllHabitReminders as jest.MockedFunction<
+  typeof rescheduleAllHabitReminders
+>;
 
 const makeHabit = (id: string, name: string, createdAt: string): Habit => ({
   id,
@@ -105,7 +110,7 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-test('store drops merged duplicate habits after the startup dedup job', async () => {
+test('store and reminders drop merged duplicate habits after the startup dedup job', async () => {
   await db.initDatabase();
   // h_read_a keeps the most check-ins, so it is the canonical habit for "القراءة".
   await db.saveHabitRecord(makeHabit('h_read_a', 'القراءة', '2026-01-01T00:00:00.000Z'));
@@ -145,4 +150,19 @@ test('store drops merged duplicate habits after the startup dedup job', async ()
   // The store now matches what SQLite holds after the merge.
   expect((await db.fetchAllHabits()).map((h) => h.id).sort()).toEqual(['h_read_a', 'h_walk']);
   expect(await db.fetchDeletedHabitIds()).toContain('h_read_b');
+
+  // Reminders are rescheduled once, from the merged habits, so the deleted duplicate's
+  // reminder is not left scheduled.
+  await waitFor(
+    () => {
+      expect(rescheduleMock).toHaveBeenCalled();
+      expect(rescheduleMock.mock.lastCall![0].map((h) => h.id).sort()).toEqual([
+        'h_read_a',
+        'h_walk',
+      ]);
+    },
+    { timeout: 3000 }
+  );
+  expect(rescheduleMock).toHaveBeenCalledTimes(1);
+  expect(rescheduleMock.mock.lastCall!.slice(1)).toEqual([true, false, '21:00']);
 });

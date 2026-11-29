@@ -270,18 +270,22 @@ export const useHabitStore = create<HabitState>((set, get) => ({
             ]);
             set({ habits, checkins });
           })
-          .catch(() => {});
+          .catch(() => {})
+          // Synchronize notifications with system schedule only after the merge settles, and
+          // from the current store, so a merged-away duplicate's reminder is not rescheduled.
+          .then(() => {
+            const state = get();
+            return rescheduleAllHabitReminders(
+              state.habits,
+              state.notificationsEnabled,
+              state.eveningReminderEnabled,
+              state.eveningReminderTime
+            );
+          })
+          .catch((err) => console.warn('[Store] Deferred notification reschedule error:', err));
 
         // Preload sound player ahead of time
         initSound().catch(() => {});
-
-        // Synchronize notifications with system schedule in background
-        rescheduleAllHabitReminders(
-          activeHabits,
-          notificationsEnabled,
-          eveningReminderEnabled,
-          eveningReminderTime
-        ).catch((err) => console.warn('[Store] Deferred notification reschedule error:', err));
 
         // Trigger automatic background sync with Cloud only if configured (Owner build)
         if (isCloudSyncConfigured()) {
