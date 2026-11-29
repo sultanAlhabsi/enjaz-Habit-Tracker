@@ -1071,7 +1071,9 @@ export interface DeduplicateResult {
  * registers tombstones in deleted_habits, and purges the duplicate records.
  */
 export const deduplicateLocalHabits = async (): Promise<DeduplicateResult> => {
-  return runSerialized(
+  let shouldRefreshMemoryMirror = false;
+
+  const result = await runSerialized(
     async (db) => {
       let mergedHabitsCount = 0;
       let migratedCheckinsCount = 0;
@@ -1172,13 +1174,7 @@ export const deduplicateLocalHabits = async (): Promise<DeduplicateResult> => {
         }
       });
 
-      if (mergedHabitsCount > 0) {
-        const remainingHabits = await fetchAllHabits();
-        const remainingCheckins = await fetchAllCheckins();
-        memoryHabits = remainingHabits;
-        memoryCheckins = remainingCheckins;
-      }
-
+      shouldRefreshMemoryMirror = mergedHabitsCount > 0;
       return { mergedHabitsCount, migratedCheckinsCount };
     },
     () => {
@@ -1212,4 +1208,14 @@ export const deduplicateLocalHabits = async (): Promise<DeduplicateResult> => {
       return { mergedHabitsCount, migratedCheckinsCount };
     }
   );
+
+  // Refresh the in-memory mirror only after the serialized operation has released the queue.
+  // Calling fetchAll* from inside runSerialized would wait behind itself and stall every
+  // later database call for the rest of the session.
+  if (shouldRefreshMemoryMirror) {
+    memoryHabits = await fetchAllHabits();
+    memoryCheckins = await fetchAllCheckins();
+  }
+
+  return result;
 };
