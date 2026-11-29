@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback, useRef } from 'react';
+import React, { useState, useMemo, useCallback, useRef, useDeferredValue } from 'react';
 import {
   View,
   StyleSheet,
@@ -223,15 +223,18 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
     };
   }, [dueHabits, checkinsMap, selectedDate]);
 
-  const isSearchActive = Boolean(searchQuery.trim());
+  // The list filters against a deferred copy of the query: the TextInput updates on every
+  // keystroke, and the list re-render runs right after without blocking typing.
+  const deferredSearchQuery = useDeferredValue(searchQuery);
+  const isSearchActive = Boolean(deferredSearchQuery.trim());
 
   // Base habits for rendering (memoized)
   const baseHabits = useMemo(() => {
     if (isSearchActive) {
-      return filterHabitsByQuery(activeUnarchivedHabits, searchQuery);
+      return filterHabitsByQuery(activeUnarchivedHabits, deferredSearchQuery);
     }
     return dueHabits;
-  }, [isSearchActive, activeUnarchivedHabits, searchQuery, dueHabits]);
+  }, [isSearchActive, activeUnarchivedHabits, deferredSearchQuery, dueHabits]);
 
   // Category-filtered habits (memoized)
   const categoryFilteredHabits = useMemo(() => {
@@ -607,7 +610,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
           <EmptyState
             icon="search-outline"
             title="لم يتم العثور على نتائج"
-            description={`لا توجد عادات مطابقة للبحث "${searchQuery}"`}
+            description={`لا توجد عادات مطابقة للبحث "${deferredSearchQuery}"`}
             actionTitle="مسح البحث"
             onActionPress={() => setSearchQuery('')}
           />
@@ -645,7 +648,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
     sortedFilteredHabits.length,
     selectedCategory,
     categoryFilteredHabits.length,
-    searchQuery,
+    deferredSearchQuery,
     filter,
   ]);
 

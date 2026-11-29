@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useCallback, useDeferredValue } from 'react';
 import {
   View,
   StyleSheet,
@@ -317,8 +317,12 @@ export const HabitIconPickerModal: React.FC<HabitIconPickerModalProps> = ({
   const availableWidth = windowWidth - paddingHorizontal * 2;
   const tileSize = Math.floor((availableWidth - (numColumns - 1) * gap) / numColumns);
 
+  // The grid filters against a deferred copy of the query so the TextInput stays responsive
+  // while the (non-virtualized) icon grid re-renders right after each keystroke.
+  const deferredSearchQuery = useDeferredValue(searchQuery);
+
   const filteredIcons = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = deferredSearchQuery.trim().toLowerCase();
     if (!q) return AVAILABLE_ICONS;
 
     const normalizedQ = q.replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه');
@@ -337,13 +341,77 @@ export const HabitIconPickerModal: React.FC<HabitIconPickerModalProps> = ({
       }
       return false;
     });
-  }, [searchQuery]);
+  }, [deferredSearchQuery]);
 
-  const handleSelect = (iconName: string) => {
-    triggerLightHaptic();
-    onSelectIcon(iconName);
-    onClose();
-  };
+  const handleSelect = useCallback(
+    (iconName: string) => {
+      triggerLightHaptic();
+      onSelectIcon(iconName);
+      onClose();
+    },
+    [onSelectIcon, onClose]
+  );
+
+  // Memoized so a keystroke (which only changes the raw query) does not rebuild the grid;
+  // it re-renders once the deferred query, and therefore filteredIcons, catches up.
+  const gridContent = useMemo(
+    () =>
+      filteredIcons.length === 0 ? (
+        <View style={styles.emptyContainer}>
+          <Ionicons name="search-outline" size={40} color={theme.textMuted} />
+          <Text style={[typography.subMedium, { color: theme.text, marginTop: 10 }]}>
+            لم يتم العثور على أيقونات
+          </Text>
+          <Text style={[typography.caption, { color: theme.textMuted, marginTop: 4 }]}>
+            جرّب البحث بكلمة أخرى
+          </Text>
+        </View>
+      ) : (
+        <View style={styles.iconsGrid}>
+          {filteredIcons.map((item) => {
+            const isSelected = selectedIcon === item.name;
+            return (
+              <Pressable
+                key={item.name}
+                accessibilityRole="button"
+                accessibilityLabel={`أيقونة ${item.name}`}
+                onPress={() => handleSelect(item.name)}
+                hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
+                style={({ pressed }) => [
+                  styles.iconTile,
+                  {
+                    width: tileSize,
+                    height: tileSize,
+                    backgroundColor: isSelected ? `${selectedColor}18` : theme.card,
+                    borderColor: isSelected ? selectedColor : theme.border,
+                    borderWidth: isSelected ? 2 : 1,
+                    borderRadius: radius.md,
+                    opacity: pressed ? 0.7 : 1,
+                  },
+                ]}
+              >
+                <View
+                  style={[
+                    styles.iconCircle,
+                    {
+                      backgroundColor: isSelected ? selectedColor : theme.cardSecondary,
+                      borderRadius: radius.full,
+                    },
+                  ]}
+                >
+                  <Ionicons
+                    name={item.name as any}
+                    size={22}
+                    color={isSelected ? '#FFFFFF' : theme.text}
+                  />
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+      ),
+    [filteredIcons, selectedIcon, selectedColor, tileSize, theme, typography, radius, handleSelect]
+  );
 
   return (
     <Modal
@@ -443,60 +511,7 @@ export const HabitIconPickerModal: React.FC<HabitIconPickerModalProps> = ({
             paddingBottom: insets.bottom + 30,
           }}
         >
-          {filteredIcons.length === 0 ? (
-            <View style={styles.emptyContainer}>
-              <Ionicons name="search-outline" size={40} color={theme.textMuted} />
-              <Text style={[typography.subMedium, { color: theme.text, marginTop: 10 }]}>
-                لم يتم العثور على أيقونات
-              </Text>
-              <Text style={[typography.caption, { color: theme.textMuted, marginTop: 4 }]}>
-                جرّب البحث بكلمة أخرى
-              </Text>
-            </View>
-          ) : (
-            <View style={styles.iconsGrid}>
-              {filteredIcons.map((item) => {
-                const isSelected = selectedIcon === item.name;
-                return (
-                  <Pressable
-                    key={item.name}
-                    accessibilityRole="button"
-                    accessibilityLabel={`أيقونة ${item.name}`}
-                    onPress={() => handleSelect(item.name)}
-                    hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
-                    style={({ pressed }) => [
-                      styles.iconTile,
-                      {
-                        width: tileSize,
-                        height: tileSize,
-                        backgroundColor: isSelected ? `${selectedColor}18` : theme.card,
-                        borderColor: isSelected ? selectedColor : theme.border,
-                        borderWidth: isSelected ? 2 : 1,
-                        borderRadius: radius.md,
-                        opacity: pressed ? 0.7 : 1,
-                      },
-                    ]}
-                  >
-                    <View
-                      style={[
-                        styles.iconCircle,
-                        {
-                          backgroundColor: isSelected ? selectedColor : theme.cardSecondary,
-                          borderRadius: radius.full,
-                        },
-                      ]}
-                    >
-                      <Ionicons
-                        name={item.name as any}
-                        size={22}
-                        color={isSelected ? '#FFFFFF' : theme.text}
-                      />
-                    </View>
-                  </Pressable>
-                );
-              })}
-            </View>
-          )}
+          {gridContent}
         </ScrollView>
       </KeyboardAvoidingView>
     </Modal>
