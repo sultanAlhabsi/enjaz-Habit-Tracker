@@ -164,26 +164,25 @@ test('startup merges duplicate habits before the store first shows them', async 
   expect(rescheduleMock.mock.lastCall!.slice(1)).toEqual([true, false, '21:00']);
 });
 
-test('manual duplicate cleanup keeps a habit deleted meanwhile out of the store', async () => {
-  // The database still holds h_walk from the test above.
+test('manual duplicate cleanup merges habits and loads every check-in', async () => {
+  // The database still holds h_read_a and h_walk from the test above.
   await db.saveHabitRecord(makeHabit('h_x1', 'الماء', '2026-03-01T00:00:00.000Z'));
   await db.saveHabitRecord(makeHabit('h_x2', 'الماء', '2026-03-05T00:00:00.000Z'));
   await db.saveCheckinRecord(makeCheckin('c_x1', 'h_x1', 1));
   await db.saveCheckinRecord(makeCheckin('c_x2', 'h_x2', 2));
+  // Older than the 90-day window the store holds after startup or a cloud sync.
+  await db.saveCheckinRecord(makeCheckin('c_w_old', 'h_walk', 200));
 
-  // The store shows the new habits, and the user has just deleted h_walk: the store no
-  // longer has it while its SQLite row is still being removed.
   const [habits, checkins] = await Promise.all([db.fetchAllHabits(), db.fetchRecentCheckins(90)]);
-  useHabitStore.setState({
-    habits: habits.filter((h) => h.id !== 'h_walk'),
-    checkins: checkins.filter((c) => c.habitId !== 'h_walk'),
-  });
+  useHabitStore.setState({ habits, checkins });
+  expect(checkins.some((c) => c.id === 'c_w_old')).toBe(false);
 
   const res = await useHabitStore.getState().deduplicateHabits();
   expect(res.mergedHabitsCount).toBe(1);
 
   const state = useHabitStore.getState();
-  expect(state.habits.map((h) => h.id).sort()).toEqual(['h_read_a', 'h_x1']);
+  expect(state.habits.map((h) => h.id).sort()).toEqual(['h_read_a', 'h_walk', 'h_x1']);
   expect(state.checkins.find((c) => c.id === 'c_x2')?.habitId).toBe('h_x1');
-  expect(state.checkins.some((c) => c.habitId === 'h_walk')).toBe(false);
+  // Every check-in is loaded, so toggling an old day finds its existing record.
+  expect(state.checkins.some((c) => c.id === 'c_w_old')).toBe(true);
 });

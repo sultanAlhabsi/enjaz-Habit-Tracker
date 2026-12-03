@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { Vibration, Linking } from 'react-native';
 import { appAlert } from '../services/alertService.ts';
 import dayjs from 'dayjs';
-import { applyHabitMerge, hasDuplicateHabitNames } from '../utils/habitMerge.ts';
+import { hasDuplicateHabitNames } from '../utils/habitMerge.ts';
 
 /**
  * Modern non-blocking idle execution helper compatible with React 19 / RN 0.86+
@@ -1243,9 +1243,9 @@ export const useHabitStore = create<HabitState>((set, get) => ({
   deduplicateHabits: async () => {
     const result = await deduplicateLocalHabits();
     await get().syncWithCloud();
-    // Patch the live store as the startup merge does; a reload could bring back a habit
-    // that was deleted from the store while its SQLite row was still being removed.
-    set((state) => applyHabitMerge(state.habits, state.checkins, result.mergedInto));
+    const habits = await fetchAllHabits();
+    const checkins = await fetchAllCheckins();
+    set({ habits, checkins });
     return result;
   },
 

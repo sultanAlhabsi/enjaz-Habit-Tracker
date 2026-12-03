@@ -89,7 +89,6 @@ test('sqlite: deduplicateLocalHabits merges duplicates without stalling the quer
   const res = await withTimeout(db.deduplicateLocalHabits(), 2000, 'deduplicateLocalHabits');
   assert.equal(res.mergedHabitsCount, 1);
   assert.equal(res.migratedCheckinsCount, 1);
-  assert.deepEqual(res.mergedInto, { h_dup_2: 'h_dup_1' });
 
   // Later queries must still resolve after a merge (the queue must not be wedged).
   const habits = await withTimeout(db.fetchAllHabits(), 2000, 'fetchAllHabits after dedup');
@@ -112,7 +111,7 @@ test('sqlite: deduplicateLocalHabits is a no-op when names are unique', async ()
   await db.saveHabitRecord(makeHabit('h_b', 'قراءة', '2026-09-02T00:00:00.000Z'));
 
   const res = await withTimeout(db.deduplicateLocalHabits(), 2000, 'deduplicateLocalHabits');
-  assert.deepEqual(res, { mergedHabitsCount: 0, migratedCheckinsCount: 0, mergedInto: {} });
+  assert.deepEqual(res, { mergedHabitsCount: 0, migratedCheckinsCount: 0 });
   assert.equal((await db.fetchAllHabits()).length, 2);
 });
 
@@ -131,7 +130,7 @@ test('sqlite: a failed merge transaction is not applied to the memory mirror', a
   try {
     const res = await withTimeout(db.deduplicateLocalHabits(), 2000, 'deduplicateLocalHabits');
     // SQLite rolled back, so nothing was merged and the caller must not drop either habit.
-    assert.deepEqual(res, { mergedHabitsCount: 0, migratedCheckinsCount: 0, mergedInto: {} });
+    assert.deepEqual(res, { mergedHabitsCount: 0, migratedCheckinsCount: 0 });
   } finally {
     conn.withTransactionAsync = realTransaction;
     console.warn = originalWarn;
