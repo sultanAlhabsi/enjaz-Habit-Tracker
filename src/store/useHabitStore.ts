@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { Vibration, Linking } from 'react-native';
 import { appAlert } from '../services/alertService.ts';
 import dayjs from 'dayjs';
+import { applyHabitMerge } from '../utils/habitMerge.ts';
 
 /**
  * Modern non-blocking idle execution helper compatible with React 19 / RN 0.86+
@@ -259,16 +260,14 @@ export const useHabitStore = create<HabitState>((set, get) => ({
       // Defer non-critical background jobs until after initial animations/interactions finish
       runWhenIdle(() => {
         // Run background deduplication without blocking startup. A merge deletes duplicate
-        // habits and moves their check-ins in SQLite, so reload the store to match; otherwise
-        // the deleted duplicate stays visible and can be checked in or re-saved this session.
+        // habits and moves their check-ins in SQLite, so apply the same merge to the store;
+        // otherwise the deleted duplicate stays visible and can be checked in or re-saved.
+        // Patch the live store rather than reloading it: a reload could bring back a habit
+        // deleted meanwhile, or drop check-ins loaded beyond the startup window.
         deduplicateLocalHabits()
-          .then(async ({ mergedHabitsCount }) => {
-            if (mergedHabitsCount === 0) return;
-            const [habits, checkins] = await Promise.all([
-              fetchAllHabits(),
-              fetchRecentCheckins(90),
-            ]);
-            set({ habits, checkins });
+          .then(({ mergedInto }) => {
+            if (Object.keys(mergedInto).length === 0) return;
+            set((state) => applyHabitMerge(state.habits, state.checkins, mergedInto));
           })
           .catch(() => {})
           // Synchronize notifications with system schedule only after the merge settles, and

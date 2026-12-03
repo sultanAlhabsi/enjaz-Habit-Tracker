@@ -116,17 +116,39 @@ test('store and reminders drop merged duplicate habits after the startup dedup j
   await db.saveHabitRecord(makeHabit('h_read_a', 'القراءة', '2026-01-01T00:00:00.000Z'));
   await db.saveHabitRecord(makeHabit('h_read_b', '  القراءة ', '2026-02-01T00:00:00.000Z'));
   await db.saveHabitRecord(makeHabit('h_walk', 'المشي', '2026-01-15T00:00:00.000Z'));
+  await db.saveHabitRecord(makeHabit('h_gone', 'الجري', '2026-01-20T00:00:00.000Z'));
   await db.saveCheckinRecord(makeCheckin('c_a1', 'h_read_a', 1));
   await db.saveCheckinRecord(makeCheckin('c_a2', 'h_read_a', 2));
+  await db.saveCheckinRecord(makeCheckin('c_a3', 'h_read_a', 4));
   await db.saveCheckinRecord(makeCheckin('c_b1', 'h_read_b', 3));
+  // Same date as c_a1, so the merge folds it into c_a1 instead of moving it.
+  await db.saveCheckinRecord({ ...makeCheckin('c_b2', 'h_read_b', 1), count: 2, note: 'ملاحظة' });
   await db.saveCheckinRecord(makeCheckin('c_w1', 'h_walk', 1));
+  // Older than the 90-day startup window; only a full check-in load brings it into the store.
+  await db.saveCheckinRecord(makeCheckin('c_w_old', 'h_walk', 200));
 
   await useHabitStore.getState().init();
 
   // Before the idle job runs, the store mirrors the pre-merge database.
   const initial = useHabitStore.getState();
-  expect(initial.habits.map((h) => h.id).sort()).toEqual(['h_read_a', 'h_read_b', 'h_walk']);
-  const checkinsBeforeMerge = initial.checkins;
+  expect(initial.habits.map((h) => h.id).sort()).toEqual([
+    'h_gone',
+    'h_read_a',
+    'h_read_b',
+    'h_walk',
+  ]);
+  expect(initial.checkins.some((c) => c.id === 'c_w_old')).toBe(false);
+
+  // Something loads every check-in before the merge finishes.
+  await useHabitStore.getState().loadAllCheckins();
+  expect(useHabitStore.getState().checkins.some((c) => c.id === 'c_w_old')).toBe(true);
+
+  // The user deletes h_gone: deleteHabit updates the store first and deletes the SQLite
+  // row later, so SQLite still holds it while the merge runs.
+  useHabitStore.setState((state) => ({
+    habits: state.habits.filter((h) => h.id !== 'h_gone'),
+  }));
+  const checkinsBeforeMerge = useHabitStore.getState().checkins;
 
   // runWhenIdle fires after 1.5s; waitFor advances the fake clock while polling.
   await waitFor(
@@ -145,14 +167,40 @@ test('store and reminders drop merged duplicate habits after the startup dedup j
   expect(checkins).not.toBe(checkinsBeforeMerge);
   expect(checkins.some((c) => c.habitId === 'h_read_b')).toBe(false);
   expect(checkins.find((c) => c.id === 'c_b1')?.habitId).toBe('h_read_a');
-  expect(checkins).toHaveLength(4);
+  expect(checkins.some((c) => c.id === 'c_b2')).toBe(false);
+  // Check-ins loaded beyond the startup window stay loaded.
+  expect(checkins.some((c) => c.id === 'c_w_old')).toBe(true);
+  expect(checkins.map((c) => c.id).sort()).toEqual([
+    'c_a1',
+    'c_a2',
+    'c_a3',
+    'c_b1',
+    'c_w1',
+    'c_w_old',
+  ]);
 
-  // The store now matches what SQLite holds after the merge.
-  expect((await db.fetchAllHabits()).map((h) => h.id).sort()).toEqual(['h_read_a', 'h_walk']);
+  // The store's merged check-ins match what SQLite holds after the merge, including the
+  // values folded in from the duplicate's check-in on the same date.
+  const pick = (c: HabitCheckin) => ({
+    id: c.id,
+    habitId: c.habitId,
+    date: c.date,
+    count: c.count,
+    completed: c.completed,
+    note: c.note || undefined,
+  });
+  const byId = (a: { id: string }, b: { id: string }) => a.id.localeCompare(b.id);
+  expect(
+    checkins
+      .filter((c) => c.habitId === 'h_read_a')
+      .map(pick)
+      .sort(byId)
+  ).toEqual((await db.fetchCheckinsForHabit('h_read_a')).map(pick).sort(byId));
+  expect(checkins.find((c) => c.id === 'c_a1')).toMatchObject({ count: 2, note: 'ملاحظة' });
   expect(await db.fetchDeletedHabitIds()).toContain('h_read_b');
 
-  // Reminders are rescheduled once, from the merged habits, so the deleted duplicate's
-  // reminder is not left scheduled.
+  // Reminders are rescheduled once, from the merged habits, so neither the merged-away
+  // duplicate nor the habit deleted meanwhile is scheduled again.
   await waitFor(
     () => {
       expect(rescheduleMock).toHaveBeenCalled();

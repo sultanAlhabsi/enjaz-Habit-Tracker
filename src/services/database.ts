@@ -2,6 +2,7 @@ import type * as SQLite from 'expo-sqlite';
 import dayjs from 'dayjs';
 import type { Habit, HabitCheckin } from '../types/habit';
 import { INITIAL_HABITS, generateDemoCheckins } from './mockData.ts';
+import { mergeCheckinValues } from '../utils/habitMerge.ts';
 
 let SQLiteModule: typeof import('expo-sqlite') | null = null;
 let dbInstance: SQLite.SQLiteDatabase | null = null;
@@ -1062,6 +1063,8 @@ export const cleanEmptyCheckins = async (): Promise<number> => {
 export interface DeduplicateResult {
   mergedHabitsCount: number;
   migratedCheckinsCount: number;
+  /** Each merged-away duplicate habit id, mapped to the id of the habit it was merged into. */
+  mergedInto: Record<string, string>;
 }
 
 /**
@@ -1077,6 +1080,7 @@ export const deduplicateLocalHabits = async (): Promise<DeduplicateResult> => {
     async (db) => {
       let mergedHabitsCount = 0;
       let migratedCheckinsCount = 0;
+      const mergedInto: Record<string, string> = {};
 
       const habitRows = await db.getAllAsync<{
         id: string;
@@ -1138,18 +1142,13 @@ export const deduplicateLocalHabits = async (): Promise<DeduplicateResult> => {
               ]);
 
               if (canonicalCheckin) {
-                const mergedCompleted =
-                  canonicalCheckin.completed === 1 || dc.completed === 1 ? 1 : 0;
-                const mergedCount = Math.max(canonicalCheckin.count, dc.count);
-                let mergedNote = canonicalCheckin.note;
-                if (!mergedNote && dc.note) {
-                  mergedNote = dc.note;
-                } else if (mergedNote && dc.note && mergedNote !== dc.note) {
-                  mergedNote = `${mergedNote} | ${dc.note}`;
-                }
+                const merged = mergeCheckinValues(
+                  { ...canonicalCheckin, completed: canonicalCheckin.completed === 1 },
+                  { ...dc, completed: dc.completed === 1 }
+                );
                 await db.runAsync(
                   'UPDATE checkins SET completed = ?, count = ?, note = ? WHERE id = ?;',
-                  [mergedCompleted, mergedCount, mergedNote, canonicalCheckin.id]
+                  [merged.completed ? 1 : 0, merged.count, merged.note ?? null, canonicalCheckin.id]
                 );
                 await db.runAsync('DELETE FROM checkins WHERE id = ?;', [dc.id]);
               } else {
@@ -1169,17 +1168,19 @@ export const deduplicateLocalHabits = async (): Promise<DeduplicateResult> => {
 
             // Delete duplicate habit
             await db.runAsync('DELETE FROM habits WHERE id = ?;', [dup.id]);
+            mergedInto[dup.id] = canonical.id;
             mergedHabitsCount++;
           }
         }
       });
 
       shouldRefreshMemoryMirror = mergedHabitsCount > 0;
-      return { mergedHabitsCount, migratedCheckinsCount };
+      return { mergedHabitsCount, migratedCheckinsCount, mergedInto };
     },
     () => {
       let mergedHabitsCount = 0;
       let migratedCheckinsCount = 0;
+      const mergedInto: Record<string, string> = {};
       const byName = new Map<string, Habit[]>();
       for (const h of memoryHabits) {
         const key = h.name.trim().toLowerCase();
@@ -1202,10 +1203,11 @@ export const deduplicateLocalHabits = async (): Promise<DeduplicateResult> => {
           if (!memoryDeletedHabitIds.includes(dup.id)) {
             memoryDeletedHabitIds.push(dup.id);
           }
+          mergedInto[dup.id] = canonical.id;
           mergedHabitsCount++;
         }
       }
-      return { mergedHabitsCount, migratedCheckinsCount };
+      return { mergedHabitsCount, migratedCheckinsCount, mergedInto };
     }
   );
 
