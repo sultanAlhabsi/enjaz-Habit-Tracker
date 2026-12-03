@@ -214,3 +214,28 @@ test('store and reminders drop merged duplicate habits after the startup dedup j
   expect(rescheduleMock).toHaveBeenCalledTimes(1);
   expect(rescheduleMock.mock.lastCall!.slice(1)).toEqual([true, false, '21:00']);
 });
+
+test('manual duplicate cleanup keeps habits deleted meanwhile out of the store', async () => {
+  // The database still holds h_walk and h_gone from the test above.
+  await db.saveHabitRecord(makeHabit('h_x1', 'الماء', '2026-03-01T00:00:00.000Z'));
+  await db.saveHabitRecord(makeHabit('h_x2', 'الماء', '2026-03-05T00:00:00.000Z'));
+  await db.saveCheckinRecord(makeCheckin('c_x1', 'h_x1', 1));
+  await db.saveCheckinRecord(makeCheckin('c_x2', 'h_x2', 2));
+
+  // The store shows the new habits, and the user has just deleted h_walk and h_gone:
+  // the store no longer has them while their SQLite rows are still being removed.
+  const [habits, checkins] = await Promise.all([db.fetchAllHabits(), db.fetchRecentCheckins(90)]);
+  const deleted = new Set(['h_walk', 'h_gone']);
+  useHabitStore.setState({
+    habits: habits.filter((h) => !deleted.has(h.id)),
+    checkins: checkins.filter((c) => !deleted.has(c.habitId)),
+  });
+
+  const res = await useHabitStore.getState().deduplicateHabits();
+  expect(res.mergedHabitsCount).toBe(1);
+
+  const state = useHabitStore.getState();
+  expect(state.habits.map((h) => h.id).sort()).toEqual(['h_read_a', 'h_x1']);
+  expect(state.checkins.find((c) => c.id === 'c_x2')?.habitId).toBe('h_x1');
+  expect(state.checkins.some((c) => deleted.has(c.habitId))).toBe(false);
+});

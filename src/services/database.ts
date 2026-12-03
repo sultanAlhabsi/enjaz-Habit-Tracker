@@ -27,6 +27,16 @@ let memoryMeta: Record<string, string> = {
 // Sequential query queue to eliminate concurrent execution race conditions on Android
 let dbQueue: Promise<any> = Promise.resolve();
 
+// Duplicate habit ids merged away in SQLite this session, mapped to the habit that kept their
+// check-ins. A check-in write issued while the store still showed the duplicate can run after
+// the merge; it is redirected to the kept habit instead of writing under the deleted id.
+const retiredHabitIds = new Map<string, string>();
+const toLiveHabitId = (habitId: string): string => retiredHabitIds.get(habitId) ?? habitId;
+const toLiveCheckin = (checkin: HabitCheckin): HabitCheckin =>
+  retiredHabitIds.has(checkin.habitId)
+    ? { ...checkin, habitId: toLiveHabitId(checkin.habitId) }
+    : checkin;
+
 const handleDatabaseError = (err: any) => {
   const errMsg = err?.message || String(err);
   if (
@@ -646,7 +656,7 @@ export const saveCheckinRecord = async (checkin: HabitCheckin): Promise<void> =>
   }
 
   await runSerialized(
-    (db) => saveCheckinRecordInternal(db, checkin),
+    (db) => saveCheckinRecordInternal(db, toLiveCheckin(checkin)),
     () => {}
   );
 };
@@ -656,7 +666,10 @@ export const removeCheckinRecord = async (habitId: string, date: string): Promis
 
   await runSerialized(
     async (db) => {
-      await db.runAsync('DELETE FROM checkins WHERE habit_id = ? AND date = ?', [habitId, date]);
+      await db.runAsync('DELETE FROM checkins WHERE habit_id = ? AND date = ?', [
+        toLiveHabitId(habitId),
+        date,
+      ]);
     },
     () => {}
   );
@@ -666,6 +679,7 @@ export const resetDatabase = async (): Promise<void> => {
   memoryHabits = [];
   memoryCheckins = [];
   memoryDeletedHabitIds = [];
+  retiredHabitIds.clear();
 
   await runSerialized(
     async (db) => {
@@ -924,7 +938,7 @@ export const batchSaveCheckinRecords = async (checkins: HabitCheckin[]): Promise
     async (db) => {
       try {
         await db.withTransactionAsync(async () => {
-          await saveCheckinRecordsChunkedInternal(db, checkins);
+          await saveCheckinRecordsChunkedInternal(db, checkins.map(toLiveCheckin));
         });
       } catch (err) {
         memoryCheckins = prevCheckins;
@@ -1075,9 +1089,11 @@ export interface DeduplicateResult {
  */
 export const deduplicateLocalHabits = async (): Promise<DeduplicateResult> => {
   let shouldRefreshMemoryMirror = false;
+  let sqliteAttempted = false;
 
   const result = await runSerialized(
     async (db) => {
+      sqliteAttempted = true;
       let mergedHabitsCount = 0;
       let migratedCheckinsCount = 0;
       const mergedInto: Record<string, string> = {};
@@ -1174,10 +1190,18 @@ export const deduplicateLocalHabits = async (): Promise<DeduplicateResult> => {
         }
       });
 
+      for (const [duplicateId, keptId] of Object.entries(mergedInto)) {
+        retiredHabitIds.set(duplicateId, keptId);
+      }
       shouldRefreshMemoryMirror = mergedHabitsCount > 0;
       return { mergedHabitsCount, migratedCheckinsCount, mergedInto };
     },
     () => {
+      // SQLite is open but the merge failed and rolled back: nothing was merged, and the
+      // memory mirror is not the source of truth, so report no merge rather than fake one.
+      if (sqliteAttempted) {
+        return { mergedHabitsCount: 0, migratedCheckinsCount: 0, mergedInto: {} };
+      }
       let mergedHabitsCount = 0;
       let migratedCheckinsCount = 0;
       const mergedInto: Record<string, string> = {};
