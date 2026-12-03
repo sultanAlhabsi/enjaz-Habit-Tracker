@@ -186,3 +186,24 @@ test('manual duplicate cleanup merges habits and loads every check-in', async ()
   // Every check-in is loaded, so toggling an old day finds its existing record.
   expect(state.checkins.some((c) => c.id === 'c_w_old')).toBe(true);
 });
+
+test('startup merge keeps a real check-in that shares today with a legacy demo row', async () => {
+  // Old mock-data versions left "checkin_" rows for today; startup deletes those rows.
+  await db.saveHabitRecord(makeHabit('h_y1', 'التأمل', '2026-04-01T00:00:00.000Z'));
+  await db.saveHabitRecord(makeHabit('h_y2', 'التأمل', '2026-04-05T00:00:00.000Z'));
+  await db.saveCheckinRecord(makeCheckin('checkin_demo', 'h_y1', 0));
+  await db.saveCheckinRecord(makeCheckin('c_y1', 'h_y1', 1));
+  await db.saveCheckinRecord({ ...makeCheckin('c_y2', 'h_y2', 0), note: 'حقيقي' });
+
+  await useHabitStore.getState().init();
+
+  // The demo row is removed before the merge, so the duplicate's real check-in moves to the
+  // kept habit instead of being folded into the demo row and deleted with it.
+  const today = dayjs().format('YYYY-MM-DD');
+  const stored = (await db.fetchCheckinsForHabit('h_y1')).find((c) => c.date === today);
+  expect(stored).toMatchObject({ id: 'c_y2', note: 'حقيقي' });
+  const shown = useHabitStore
+    .getState()
+    .checkins.find((c) => c.habitId === 'h_y1' && c.date === today);
+  expect(shown?.id).toBe('c_y2');
+});

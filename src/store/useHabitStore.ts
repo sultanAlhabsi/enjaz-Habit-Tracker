@@ -221,13 +221,31 @@ export const useHabitStore = create<HabitState>((set, get) => ({
         setPreference('loop_habits_purged_v1', 'true').catch(() => {});
       }
 
+      // Purge any stale demo checkins generated for today (from previous mock data versions).
+      // Runs before the duplicate merge, so a real check-in is never folded into a demo row.
+      const todayStr = dayjs().format('YYYY-MM-DD');
+      const isDemoTodayCheckin = (c: HabitCheckin) =>
+        c.date === todayStr && c.id.startsWith('checkin_');
+
+      let demoPurge: Promise<unknown> = Promise.resolve();
+      if (activeCheckins.some(isDemoTodayCheckin)) {
+        const staleTodayDemoCheckins = activeCheckins.filter(isDemoTodayCheckin);
+        activeCheckins = activeCheckins.filter((c) => !isDemoTodayCheckin(c));
+        demoPurge = Promise.all(
+          staleTodayDemoCheckins.map((dc) =>
+            removeCheckinRecord(dc.habitId, dc.date).catch(() => {})
+          )
+        );
+      }
+
       // Merge habits that share a name before the first render, so the store never shows a
       // duplicate that the merge then deletes from SQLite while the user can still tap it.
       // The check is in memory; the merge and reload only run on a launch that finds one.
       if (hasDuplicateHabitNames(activeHabits)) {
         try {
-          // Let the Loop purge land first, so a loop_ habit is never kept over a user habit.
-          await loopPurge;
+          // Let the Loop and demo purges land first, so a loop_ habit is never kept over a user
+          // habit and a merged check-in is never deleted as a demo row.
+          await Promise.all([loopPurge, demoPurge]);
           const { mergedHabitsCount } = await deduplicateLocalHabits();
           if (mergedHabitsCount > 0) {
             const [mergedHabits, mergedCheckins] = await Promise.all([
@@ -239,19 +257,6 @@ export const useHabitStore = create<HabitState>((set, get) => ({
           }
         } catch (err) {
           console.warn('[Store] Startup duplicate merge error:', err);
-        }
-      }
-
-      // Purge any stale demo checkins generated for today (from previous mock data versions)
-      const todayStr = dayjs().format('YYYY-MM-DD');
-      const isDemoTodayCheckin = (c: HabitCheckin) =>
-        c.date === todayStr && c.id.startsWith('checkin_');
-
-      if (activeCheckins.some(isDemoTodayCheckin)) {
-        const staleTodayDemoCheckins = activeCheckins.filter(isDemoTodayCheckin);
-        activeCheckins = activeCheckins.filter((c) => !isDemoTodayCheckin(c));
-        for (const dc of staleTodayDemoCheckins) {
-          removeCheckinRecord(dc.habitId, dc.date).catch(() => {});
         }
       }
 
