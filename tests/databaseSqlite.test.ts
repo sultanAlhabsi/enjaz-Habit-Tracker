@@ -116,42 +116,6 @@ test('sqlite: deduplicateLocalHabits is a no-op when names are unique', async ()
   assert.equal((await db.fetchAllHabits()).length, 2);
 });
 
-test('sqlite: check-in writes that still name a merged-away habit land on the kept habit', async () => {
-  await db.resetDatabase();
-  await db.saveHabitRecord(makeHabit('h_k', 'الماء', '2026-09-01T00:00:00.000Z'));
-  await db.saveHabitRecord(makeHabit('h_d', 'الماء', '2026-09-05T00:00:00.000Z'));
-  await db.saveCheckinRecord(makeCheckin('c_k1', 'h_k', '2026-10-01'));
-  await db.saveCheckinRecord(makeCheckin('c_k5', 'h_k', '2026-10-05'));
-  await db.saveCheckinRecord(makeCheckin('c_k6', 'h_k', '2026-10-06'));
-  await db.saveCheckinRecord(makeCheckin('c_d1', 'h_d', '2026-10-02'));
-  await db.saveCheckinRecord(makeCheckin('c_d2', 'h_d', '2026-10-04'));
-
-  const res = await withTimeout(db.deduplicateLocalHabits(), 2000, 'deduplicateLocalHabits');
-  assert.deepEqual(res.mergedInto, { h_d: 'h_k' });
-
-  // The store still showed h_d when these writes were issued, so they name the old id.
-  await db.saveCheckinRecord({ ...makeCheckin('c_d1', 'h_d', '2026-10-02'), count: 3 });
-  await db.saveCheckinRecord(makeCheckin('c_d_new', 'h_d', '2026-10-03'));
-  await db.batchSaveCheckinRecords([makeCheckin('c_d_batch', 'h_d', '2026-10-07')]);
-  await db.removeCheckinRecord('h_d', '2026-10-04');
-
-  const all = await db.fetchAllCheckins();
-  assert.deepEqual(
-    all.filter((c) => c.habitId === 'h_d'),
-    []
-  );
-  const kept = await db.fetchCheckinsForHabit('h_k');
-  assert.deepEqual(kept.map((c) => c.id).sort(), [
-    'c_d1',
-    'c_d_batch',
-    'c_d_new',
-    'c_k1',
-    'c_k5',
-    'c_k6',
-  ]);
-  assert.equal(kept.find((c) => c.id === 'c_d1')?.count, 3);
-});
-
 test('sqlite: a failed merge transaction is not applied to the memory mirror', async () => {
   await db.resetDatabase();
   await db.saveHabitRecord(makeHabit('h_f1', 'المشي', '2026-09-01T00:00:00.000Z'));

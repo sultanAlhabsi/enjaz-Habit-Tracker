@@ -110,13 +110,15 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-test('store and reminders drop merged duplicate habits after the startup dedup job', async () => {
+test('startup merges duplicate habits before the store first shows them', async () => {
   await db.initDatabase();
   // h_read_a keeps the most check-ins, so it is the canonical habit for "القراءة".
   await db.saveHabitRecord(makeHabit('h_read_a', 'القراءة', '2026-01-01T00:00:00.000Z'));
   await db.saveHabitRecord(makeHabit('h_read_b', '  القراءة ', '2026-02-01T00:00:00.000Z'));
   await db.saveHabitRecord(makeHabit('h_walk', 'المشي', '2026-01-15T00:00:00.000Z'));
-  await db.saveHabitRecord(makeHabit('h_gone', 'الجري', '2026-01-20T00:00:00.000Z'));
+  // An imported Loop habit with the same name and more check-ins. The one-time Loop purge
+  // must land first; otherwise the merge would keep it and the purge would delete h_walk's data.
+  await db.saveHabitRecord(makeHabit('loop_walk', 'المشي', '2025-12-01T00:00:00.000Z'));
   await db.saveCheckinRecord(makeCheckin('c_a1', 'h_read_a', 1));
   await db.saveCheckinRecord(makeCheckin('c_a2', 'h_read_a', 2));
   await db.saveCheckinRecord(makeCheckin('c_a3', 'h_read_a', 4));
@@ -124,111 +126,57 @@ test('store and reminders drop merged duplicate habits after the startup dedup j
   // Same date as c_a1, so the merge folds it into c_a1 instead of moving it.
   await db.saveCheckinRecord({ ...makeCheckin('c_b2', 'h_read_b', 1), count: 2, note: 'ملاحظة' });
   await db.saveCheckinRecord(makeCheckin('c_w1', 'h_walk', 1));
-  // Older than the 90-day startup window; only a full check-in load brings it into the store.
-  await db.saveCheckinRecord(makeCheckin('c_w_old', 'h_walk', 200));
+  await db.saveCheckinRecord(makeCheckin('c_l1', 'loop_walk', 1));
+  await db.saveCheckinRecord(makeCheckin('c_l2', 'loop_walk', 2));
 
-  await useHabitStore.getState().init();
-
-  // Before the idle job runs, the store mirrors the pre-merge database.
-  const initial = useHabitStore.getState();
-  expect(initial.habits.map((h) => h.id).sort()).toEqual([
-    'h_gone',
-    'h_read_a',
-    'h_read_b',
-    'h_walk',
-  ]);
-  expect(initial.checkins.some((c) => c.id === 'c_w_old')).toBe(false);
-
-  // Something loads every check-in before the merge finishes.
-  await useHabitStore.getState().loadAllCheckins();
-  expect(useHabitStore.getState().checkins.some((c) => c.id === 'c_w_old')).toBe(true);
-
-  // The user deletes h_gone: deleteHabit updates the store first and deletes the SQLite
-  // row later, so SQLite still holds it while the merge runs.
-  useHabitStore.setState((state) => ({
-    habits: state.habits.filter((h) => h.id !== 'h_gone'),
-  }));
-  const checkinsBeforeMerge = useHabitStore.getState().checkins;
-
-  // runWhenIdle fires after 1.5s; waitFor advances the fake clock while polling.
-  await waitFor(
-    () => {
-      expect(
-        useHabitStore
-          .getState()
-          .habits.map((h) => h.id)
-          .sort()
-      ).toEqual(['h_read_a', 'h_walk']);
-    },
-    { timeout: 3000 }
-  );
-
-  const { checkins } = useHabitStore.getState();
-  expect(checkins).not.toBe(checkinsBeforeMerge);
-  expect(checkins.some((c) => c.habitId === 'h_read_b')).toBe(false);
-  expect(checkins.find((c) => c.id === 'c_b1')?.habitId).toBe('h_read_a');
-  expect(checkins.some((c) => c.id === 'c_b2')).toBe(false);
-  // Check-ins loaded beyond the startup window stay loaded.
-  expect(checkins.some((c) => c.id === 'c_w_old')).toBe(true);
-  expect(checkins.map((c) => c.id).sort()).toEqual([
-    'c_a1',
-    'c_a2',
-    'c_a3',
-    'c_b1',
-    'c_w1',
-    'c_w_old',
-  ]);
-
-  // The store's merged check-ins match what SQLite holds after the merge, including the
-  // values folded in from the duplicate's check-in on the same date.
-  const pick = (c: HabitCheckin) => ({
-    id: c.id,
-    habitId: c.habitId,
-    date: c.date,
-    count: c.count,
-    completed: c.completed,
-    note: c.note || undefined,
+  const everShown = new Set<string>();
+  const unsubscribe = useHabitStore.subscribe((state) => {
+    state.habits.forEach((h) => everShown.add(h.id));
   });
-  const byId = (a: { id: string }, b: { id: string }) => a.id.localeCompare(b.id);
-  expect(
-    checkins
-      .filter((c) => c.habitId === 'h_read_a')
-      .map(pick)
-      .sort(byId)
-  ).toEqual((await db.fetchCheckinsForHabit('h_read_a')).map(pick).sort(byId));
-  expect(checkins.find((c) => c.id === 'c_a1')).toMatchObject({ count: 2, note: 'ملاحظة' });
-  expect(await db.fetchDeletedHabitIds()).toContain('h_read_b');
+  try {
+    await useHabitStore.getState().init();
+  } finally {
+    unsubscribe();
+  }
 
-  // Reminders are rescheduled once, from the merged habits, so neither the merged-away
-  // duplicate nor the habit deleted meanwhile is scheduled again.
+  // The duplicate never reaches the store, so it can never be tapped or re-saved.
+  expect(everShown.has('h_read_b')).toBe(false);
+  const { habits, checkins } = useHabitStore.getState();
+  expect(habits.map((h) => h.id).sort()).toEqual(['h_read_a', 'h_walk']);
+  expect(checkins.map((c) => c.id).sort()).toEqual(['c_a1', 'c_a2', 'c_a3', 'c_b1', 'c_w1']);
+  expect(checkins.find((c) => c.id === 'c_b1')?.habitId).toBe('h_read_a');
+  expect(checkins.find((c) => c.id === 'c_a1')).toMatchObject({ count: 2, note: 'ملاحظة' });
+
+  // SQLite agrees: the duplicate is tombstoned, and h_walk kept its own check-in.
+  expect((await db.fetchAllHabits()).map((h) => h.id).sort()).toEqual(['h_read_a', 'h_walk']);
+  expect(await db.fetchDeletedHabitIds()).toContain('h_read_b');
+  expect((await db.fetchCheckinsForHabit('h_walk')).map((c) => c.id)).toEqual(['c_w1']);
+
+  // Reminders are rescheduled once, from the merged habits.
   await waitFor(
     () => {
       expect(rescheduleMock).toHaveBeenCalled();
-      expect(rescheduleMock.mock.lastCall![0].map((h) => h.id).sort()).toEqual([
-        'h_read_a',
-        'h_walk',
-      ]);
     },
     { timeout: 3000 }
   );
   expect(rescheduleMock).toHaveBeenCalledTimes(1);
+  expect(rescheduleMock.mock.lastCall![0].map((h) => h.id).sort()).toEqual(['h_read_a', 'h_walk']);
   expect(rescheduleMock.mock.lastCall!.slice(1)).toEqual([true, false, '21:00']);
 });
 
-test('manual duplicate cleanup keeps habits deleted meanwhile out of the store', async () => {
-  // The database still holds h_walk and h_gone from the test above.
+test('manual duplicate cleanup keeps a habit deleted meanwhile out of the store', async () => {
+  // The database still holds h_walk from the test above.
   await db.saveHabitRecord(makeHabit('h_x1', 'الماء', '2026-03-01T00:00:00.000Z'));
   await db.saveHabitRecord(makeHabit('h_x2', 'الماء', '2026-03-05T00:00:00.000Z'));
   await db.saveCheckinRecord(makeCheckin('c_x1', 'h_x1', 1));
   await db.saveCheckinRecord(makeCheckin('c_x2', 'h_x2', 2));
 
-  // The store shows the new habits, and the user has just deleted h_walk and h_gone:
-  // the store no longer has them while their SQLite rows are still being removed.
+  // The store shows the new habits, and the user has just deleted h_walk: the store no
+  // longer has it while its SQLite row is still being removed.
   const [habits, checkins] = await Promise.all([db.fetchAllHabits(), db.fetchRecentCheckins(90)]);
-  const deleted = new Set(['h_walk', 'h_gone']);
   useHabitStore.setState({
-    habits: habits.filter((h) => !deleted.has(h.id)),
-    checkins: checkins.filter((c) => !deleted.has(c.habitId)),
+    habits: habits.filter((h) => h.id !== 'h_walk'),
+    checkins: checkins.filter((c) => c.habitId !== 'h_walk'),
   });
 
   const res = await useHabitStore.getState().deduplicateHabits();
@@ -237,5 +185,5 @@ test('manual duplicate cleanup keeps habits deleted meanwhile out of the store',
   const state = useHabitStore.getState();
   expect(state.habits.map((h) => h.id).sort()).toEqual(['h_read_a', 'h_x1']);
   expect(state.checkins.find((c) => c.id === 'c_x2')?.habitId).toBe('h_x1');
-  expect(state.checkins.some((c) => deleted.has(c.habitId))).toBe(false);
+  expect(state.checkins.some((c) => c.habitId === 'h_walk')).toBe(false);
 });

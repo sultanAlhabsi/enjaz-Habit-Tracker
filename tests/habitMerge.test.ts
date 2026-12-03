@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { applyHabitMerge } from '../src/utils/habitMerge.ts';
+import { applyHabitMerge, hasDuplicateHabitNames } from '../src/utils/habitMerge.ts';
 import type { Habit, HabitCheckin } from '../src/types/habit.ts';
 
 const habit = (id: string): Habit => ({
@@ -87,4 +87,12 @@ test('applyHabitMerge leaves habits and check-ins unchanged when nothing was mer
   const checkins = [checkin('c1', 'a', '2026-11-01')];
   const result = applyHabitMerge(habits, checkins, {});
   assert.deepEqual(result, { habits, checkins });
+});
+
+test('hasDuplicateHabitNames matches names the way the database merge does', () => {
+  const named = (id: string, name: string): Habit => ({ ...habit(id), name });
+  assert.equal(hasDuplicateHabitNames([named('a', 'القراءة'), named('b', 'المشي')]), false);
+  assert.equal(hasDuplicateHabitNames([named('a', 'القراءة'), named('b', '  القراءة ')]), true);
+  assert.equal(hasDuplicateHabitNames([named('a', 'Walk'), named('b', 'walk')]), true);
+  assert.equal(hasDuplicateHabitNames([]), false);
 });
