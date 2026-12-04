@@ -1,0 +1,39 @@
+# Smoke test: the app launches and every tab renders its main content.
+appId: com.enjaz.habittracker.preview
+name: 01-smoke-navigation
+tags:
+  - smoke
+---
+- runFlow: flows/launch.yaml
+- assertVisible: "العادات"
+- assertVisible: "إنجاز اليوم"
+- assertVisible: "البحث عن عادة"
+- takeScreenshot: 01-home
+
+- runFlow:
+    file: flows/go-tab.yaml
+    env:
+      TAB: "الإحصائيات"
+- extendedWaitUntil:
+    visible: "الالتزام الشهري"
+    timeout: 10000
+- assertVisible: "أعلى سلسلة"
+- takeScreenshot: 01-statistics
+
+- runFlow:
+    file: flows/go-tab.yaml
+    env:
+      TAB: "الإعدادات"
+- extendedWaitUntil:
+    visible: "المظهر والتفضيلات"
+    timeout: 10000
+- takeScreenshot: 01-settings
+
+- runFlow:
+    file: flows/go-tab.yaml
+    env:
+      TAB: "الرئيسية"
+- extendedWaitUntil:
+    visible: "إضافة عادة جديدة"
+    timeout: 10000
+- assertNotVisible: "حدث خطأ غير متوقع"

@@ -1,0 +1,67 @@
+# Create a daily habit, complete it, check the progress counter moves, make sure
+# the state survives an app restart, then uncomplete it.
+appId: com.enjaz.habittracker.preview
+name: 02-habit-lifecycle
+tags:
+  - core
+---
+- runFlow: flows/launch.yaml
+- copyTextFrom: ".* من .* مكتملة"
+- runScript:
+    file: scripts/read-progress.js
+    env:
+      KEY: before
+
+- runFlow:
+    file: flows/create-habit.yaml
+    env:
+      NAME: MaestroA
+- takeScreenshot: 02-created
+
+# The new habit is counted but not completed.
+- copyTextFrom: ".* من .* مكتملة"
+- runScript:
+    file: scripts/read-progress.js
+    env:
+      KEY: created
+- assertTrue:
+    condition: ${output.created_total == output.before_total + 1}
+    label: "Total habits goes up by one after creating MaestroA"
+- assertTrue:
+    condition: ${output.created_done == output.before_done}
+    label: "Completed count is unchanged after creating MaestroA"
+
+# Complete it: the checkbox flips within 3s and the counter goes up.
+- tapOn: "تسجيل إتمام MaestroA"
+- extendedWaitUntil:
+    visible: "إلغاء إتمام MaestroA"
+    timeout: 3000
+- copyTextFrom: ".* من .* مكتملة"
+- runScript:
+    file: scripts/read-progress.js
+    env:
+      KEY: completed
+- assertTrue:
+    condition: ${output.completed_done == output.created_done + 1}
+    label: "Completed count goes up by one after completing MaestroA"
+- takeScreenshot: 02-completed
+
+# Persistence: kill and relaunch, the completion must still be there.
+- stopApp
+- runFlow: flows/launch.yaml
+- assertVisible: "إلغاء إتمام MaestroA"
+- takeScreenshot: 02-after-restart
+
+# Uncomplete.
+- tapOn: "إلغاء إتمام MaestroA"
+- extendedWaitUntil:
+    visible: "تسجيل إتمام MaestroA"
+    timeout: 3000
+- copyTextFrom: ".* من .* مكتملة"
+- runScript:
+    file: scripts/read-progress.js
+    env:
+      KEY: undone
+- assertTrue:
+    condition: ${output.undone_done == output.created_done}
+    label: "Completed count returns to its earlier value after uncompleting"

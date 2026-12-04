@@ -1,0 +1,18 @@
+# Create a simple daily habit named ${NAME} from the home screen.
+appId: com.enjaz.habittracker.preview
+---
+- tapOn: "إضافة عادة جديدة"
+- extendedWaitUntil:
+    visible: "عادة جديدة"
+    timeout: 10000
+# A leftover draft from an earlier run would prefill the form.
+- tapOn:
+    text: "مسح المسودة والبدء من جديد"
+    optional: true
+- tapOn: "اسم العادة.*"
+- inputText: ${NAME}
+- hideKeyboard
+- tapOn: "إنشاء العادة"
+- extendedWaitUntil:
+    visible: "تفاصيل عادة ${NAME}"
+    timeout: 10000

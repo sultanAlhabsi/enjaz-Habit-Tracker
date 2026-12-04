@@ -1,0 +1,10 @@
+# Make sure an active daily habit named ${NAME} exists (creates it if missing),
+# so each test can run on its own.
+appId: com.enjaz.habittracker.preview
+---
+- runFlow:
+    when:
+      notVisible: "تفاصيل عادة ${NAME}"
+    file: create-habit.yaml
+    env:
+      NAME: ${NAME}

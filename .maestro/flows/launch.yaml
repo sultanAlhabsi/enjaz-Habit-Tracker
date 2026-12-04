@@ -1,0 +1,9 @@
+# Cold-launch the preview app and wait until the home screen is interactive.
+appId: com.enjaz.habittracker.preview
+---
+- launchApp:
+    appId: com.enjaz.habittracker.preview
+    stopApp: true
+- extendedWaitUntil:
+    visible: "إضافة عادة جديدة"
+    timeout: 25000
