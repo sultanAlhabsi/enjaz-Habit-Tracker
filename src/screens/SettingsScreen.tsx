@@ -36,6 +36,7 @@ import {
 import { toArabicNumerals, formatArabicCount } from '../utils/habitUtils';
 import { inspectAndParseLoopDatabase, ConvertedLoopData } from '../services/loopImportService';
 import { triggerLightHaptic } from '../utils/haptics';
+import { formatAppVersionLabel, getAppVersion } from '../utils/appInfo';
 import {
   isPreviewTelemetryTestingAllowed,
   sendTelemetryVerificationError,
@@ -838,7 +839,7 @@ export const SettingsScreen: React.FC = () => {
               },
             ]}
           >
-            إنجاز • الإصدار ١.٠.٠
+            {formatAppVersionLabel(getAppVersion())}
           </Text>
           <Text
             style={[
