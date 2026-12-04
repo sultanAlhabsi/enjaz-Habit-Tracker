@@ -1,0 +1,52 @@
+# Statistics tab renders every card and its month/week navigation works.
+appId: com.enjaz.habittracker.preview
+name: 08-statistics
+tags:
+  - core
+---
+- runFlow: flows/launch.yaml
+- runFlow:
+    file: flows/go-tab.yaml
+    env:
+      TAB: "الإحصائيات"
+- extendedWaitUntil:
+    visible: "الالتزام الشهري"
+    timeout: 10000
+- assertVisible: "أعلى سلسلة"
+- assertVisible: "العادات النشطة"
+- assertVisible: "إجمالي المرات"
+
+# Month navigation: next is disabled on the current month.
+- assertVisible:
+    text: "الشهر التالي"
+    enabled: false
+- tapOn: "الشهر السابق"
+- assertVisible:
+    text: "الشهر التالي"
+    enabled: true
+- takeScreenshot: 08-previous-month
+- tapOn: "الشهر التالي"
+- assertVisible:
+    text: "الشهر التالي"
+    enabled: false
+
+# Week navigation.
+- assertVisible: "الأسبوع الحالي"
+- tapOn: "الأسبوع السابق"
+- extendedWaitUntil:
+    notVisible: "الأسبوع الحالي"
+    timeout: 5000
+- tapOn: "الأسبوع التالي"
+- extendedWaitUntil:
+    visible: "الأسبوع الحالي"
+    timeout: 5000
+
+# Scroll through the rest of the cards.
+- scrollUntilVisible:
+    element: "توازن مجالات الحياة"
+    direction: DOWN
+- scroll
+- takeScreenshot: 08-lower-cards
+- scroll
+- takeScreenshot: 08-bottom
+- assertNotVisible: "حدث خطأ غير متوقع"

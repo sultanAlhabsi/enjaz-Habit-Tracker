@@ -1,0 +1,74 @@
+# Habit details screen: stats render, a daily note can be written, survives
+# leaving the screen, and can be deleted.
+appId: com.enjaz.habittracker.preview
+name: 04-details-notes
+tags:
+  - core
+---
+- runFlow: flows/launch.yaml
+- runFlow:
+    file: flows/ensure-habit.yaml
+    env:
+      NAME: MaestroA
+- tapOn: "MaestroA"
+- extendedWaitUntil:
+    visible: "التفاصيل"
+    timeout: 10000
+- assertVisible: "يوميًا • الهدف: ١ مرة"
+- assertVisible: "نسبة الالتزام"
+- assertVisible: "إجمالي المرات"
+# Arabic count wording: zero completions read "٠ مرة" and the next milestone
+# reads "(٣ أيام)", not "(٣ يوم)".
+- assertVisible: "٠ مرة"
+- scrollUntilVisible:
+    element: "المحطة القادمة: .*"
+    direction: DOWN
+- assertVisible: "المحطة القادمة: .*\\(٣ أيام\\)"
+- takeScreenshot: 04-details
+
+- scrollUntilVisible:
+    element: "تدوين خاطرة أو ملاحظة لإنجاز اليوم"
+    direction: DOWN
+- tapOn: "تدوين خاطرة أو ملاحظة لإنجاز اليوم"
+# 10-note-input-visible checks the field opens above the keyboard; here we
+# only need to type, so close the keyboard and scroll to the field.
+- hideKeyboard
+- scrollUntilVisible:
+    element: "ما الذي ساعدك.*"
+    direction: DOWN
+- tapOn: "ما الذي ساعدك.*"
+- inputText: "Maestro note one"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "حفظ الخاطرة"
+    direction: DOWN
+- tapOn: "حفظ الخاطرة"
+# The app shows the note wrapped in «...».
+- extendedWaitUntil:
+    visible: ".*Maestro note one.*"
+    timeout: 5000
+- takeScreenshot: 04-note-saved
+
+# Leave and come back: the note is persisted.
+- tapOn: "رجوع"
+- extendedWaitUntil:
+    visible: "إضافة عادة جديدة"
+    timeout: 10000
+- tapOn: "MaestroA"
+- scrollUntilVisible:
+    element: ".*Maestro note one.*"
+    direction: DOWN
+
+# Delete the note.
+- tapOn: "حذف ملاحظة اليوم"
+- tapOn: "حذف"
+- extendedWaitUntil:
+    notVisible: ".*Maestro note one.*"
+    timeout: 5000
+
+# The weekly pattern chart further down renders.
+- scrollUntilVisible:
+    element: "نمط الالتزام الأسبوعي"
+    direction: DOWN
+- assertNotVisible: "حدث خطأ غير متوقع"
+- tapOn: "رجوع"

@@ -1,0 +1,37 @@
+# Remove every habit whose name starts with "Maestro", active or archived.
+# Never touches any other habit.
+appId: com.enjaz.habittracker.preview
+---
+- runFlow: launch.yaml
+- repeat:
+    while:
+      visible: "خيارات سريعة لعادة Maestro.*"
+    commands:
+      - runFlow:
+          file: delete-habit.yaml
+          env:
+            NAME: "Maestro.*"
+- runFlow:
+    file: go-tab.yaml
+    env:
+      TAB: "الإعدادات"
+- scrollUntilVisible:
+    element: "العادات المؤرشفة.*"
+    direction: DOWN
+- tapOn: "العادات المؤرشفة.*"
+# The archive screen has a back button; Settings does not.
+- extendedWaitUntil:
+    visible: "رجوع"
+    timeout: 10000
+- repeat:
+    while:
+      visible: "Maestro.*"
+    commands:
+      - tapOn:
+          text: "حذف"
+          below: "Maestro.*"
+      - tapOn: "حذف نهائي"
+      - extendedWaitUntil:
+          notVisible: "حذف نهائي"
+          timeout: 30000
+- back

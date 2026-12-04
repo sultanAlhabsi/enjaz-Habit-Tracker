@@ -1,0 +1,7 @@
+# Remove leftovers from an earlier interrupted run before testing starts.
+appId: com.enjaz.habittracker.preview
+name: 00-precleanup
+tags:
+  - cleanup
+---
+- runFlow: flows/cleanup.yaml

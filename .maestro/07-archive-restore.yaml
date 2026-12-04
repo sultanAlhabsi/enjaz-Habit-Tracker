@@ -1,0 +1,51 @@
+# Archive a habit from the quick-actions sheet, find it in the archive, restore it.
+appId: com.enjaz.habittracker.preview
+name: 07-archive-restore
+tags:
+  - core
+---
+- runFlow: flows/launch.yaml
+- runFlow:
+    file: flows/ensure-habit.yaml
+    env:
+      NAME: MaestroA
+- tapOn: "خيارات سريعة لعادة MaestroA"
+- scrollUntilVisible:
+    element: "أرشفة العادة"
+    direction: DOWN
+- tapOn: "أرشفة العادة"
+- tapOn: "أرشفة"
+- extendedWaitUntil:
+    notVisible: "تفاصيل عادة MaestroA"
+    timeout: 5000
+
+- runFlow:
+    file: flows/go-tab.yaml
+    env:
+      TAB: "الإعدادات"
+- scrollUntilVisible:
+    element: "العادات المؤرشفة.*"
+    direction: DOWN
+- tapOn: "العادات المؤرشفة.*"
+- extendedWaitUntil:
+    visible: "MaestroA"
+    timeout: 10000
+- takeScreenshot: 07-archived
+
+- tapOn:
+    text: "استعادة"
+    below: "MaestroA"
+- tapOn:
+    text: "استعادة"
+    below: "هل تريد استعادة.*"
+- extendedWaitUntil:
+    notVisible: "MaestroA"
+    timeout: 5000
+- tapOn: "رجوع"
+- runFlow:
+    file: flows/go-tab.yaml
+    env:
+      TAB: "الرئيسية"
+- extendedWaitUntil:
+    visible: "تفاصيل عادة MaestroA"
+    timeout: 10000

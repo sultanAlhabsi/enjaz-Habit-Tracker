@@ -1,0 +1,28 @@
+# Regression check: after tapping "write a note" on the details screen, the
+# note field and its save button must be visible above the keyboard.
+# (Fixed in HabitDetailsScreen: it scrolls the notes section into view and pads
+# the content by the keyboard height, since edge-to-edge Android does not
+# shrink the window for the keyboard.)
+appId: com.enjaz.habittracker.preview
+name: 10-note-input-visible
+tags:
+  - core
+---
+- runFlow: flows/launch.yaml
+- runFlow:
+    file: flows/ensure-habit.yaml
+    env:
+      NAME: MaestroA
+- tapOn: "MaestroA"
+- extendedWaitUntil:
+    visible: "التفاصيل"
+    timeout: 10000
+- scrollUntilVisible:
+    element: "تدوين خاطرة أو ملاحظة لإنجاز اليوم"
+    direction: DOWN
+- tapOn: "تدوين خاطرة أو ملاحظة لإنجاز اليوم"
+- takeScreenshot: 10-note-editor-open
+- assertVisible: "ما الذي ساعدك.*"
+- assertVisible: "حفظ الخاطرة"
+- hideKeyboard
+- tapOn: "رجوع"
