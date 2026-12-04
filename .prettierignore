@@ -14,3 +14,4 @@ docker-compose.sonarqube.yml
 *.db
 store_assets/
 صور التطبيق في جوجل بلاي/
+.maestro/output/

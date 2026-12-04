@@ -9,6 +9,8 @@ tags:
     file: flows/ensure-habit.yaml
     env:
       NAME: MaestroA
+# ensure-habit leaves the search open; this flow tests the search from scratch.
+- tapOn: 'إغلاق البحث'
 
 # Search by name shows only the match.
 - tapOn: 'البحث عن عادة'

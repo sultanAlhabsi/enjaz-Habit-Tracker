@@ -1,16 +1,22 @@
-# Remove every habit whose name starts with "Maestro", active or archived.
-# Never touches any other habit.
+# Remove the habits the suite creates (MaestroA, MaestroT, MaestroE, MaestroR),
+# active or archived. Never touches any other habit. Both lists are filtered by
+# name first, so test habits below the fold are found too.
 appId: com.enjaz.habittracker.preview
 ---
 - runFlow: launch.yaml
+- runFlow:
+    file: search-habits.yaml
+    env:
+      QUERY: 'Maestro'
 - repeat:
     while:
-      visible: 'خيارات سريعة لعادة Maestro.*'
+      visible: 'خيارات سريعة لعادة Maestro[ATER]'
     commands:
       - runFlow:
           file: delete-habit.yaml
           env:
-            NAME: 'Maestro.*'
+            NAME: 'Maestro[ATER]'
+- tapOn: 'إغلاق البحث'
 - runFlow:
     file: go-tab.yaml
     env:
@@ -23,13 +29,22 @@ appId: com.enjaz.habittracker.preview
 - extendedWaitUntil:
     visible: 'رجوع'
     timeout: 10000
+# The archive search only shows when the archive is not empty.
+- runFlow:
+    when:
+      visible: 'البحث في الأرشيف'
+    commands:
+      - tapOn: 'البحث في الأرشيف'
+      - tapOn: 'بحث في العادات المؤرشفة.*'
+      - inputText: 'Maestro'
+      - hideKeyboard
 - repeat:
     while:
-      visible: 'Maestro.*'
+      visible: 'Maestro[ATER]'
     commands:
       - tapOn:
           text: 'حذف'
-          below: 'Maestro.*'
+          below: 'Maestro[ATER]'
       - tapOn: 'حذف نهائي'
       - extendedWaitUntil:
           notVisible: 'حذف نهائي'

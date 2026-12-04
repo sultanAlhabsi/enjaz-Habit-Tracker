@@ -1,0 +1,13 @@
+# On the new-habit screen, discard a draft only if an interrupted test run left
+# it (its name starts with "Maestro"). Any other draft belongs to the user: the
+# assertion fails and the flow stops without deleting it.
+appId: com.enjaz.habittracker.preview
+---
+- runFlow:
+    when:
+      visible: 'مسح المسودة والبدء من جديد'
+    commands:
+      - assertVisible:
+          text: 'Maestro.*'
+          label: 'The unsaved new-habit draft is not from a test run; save or discard it in the app first'
+      - tapOn: 'مسح المسودة والبدء من جديد'

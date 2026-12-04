@@ -5,13 +5,20 @@ tags:
   - core
 ---
 - runFlow: flows/launch.yaml
+# Start without habits left by an earlier, interrupted run.
+- runFlow:
+    file: flows/delete-if-exists.yaml
+    env:
+      NAME: MaestroT
+- runFlow:
+    file: flows/delete-if-exists.yaml
+    env:
+      NAME: MaestroE
 - tapOn: 'إضافة عادة جديدة'
 - extendedWaitUntil:
     visible: 'عادة جديدة'
     timeout: 10000
-- tapOn:
-    text: 'مسح المسودة والبدء من جديد'
-    optional: true
+- runFlow: flows/discard-test-draft.yaml
 
 # The water template fills the form: name, 8 cups goal.
 - tapOn: 'استخدام نموذج شرب 2 لتر ماء'
@@ -21,6 +28,14 @@ tags:
 - inputText: MaestroT
 - hideKeyboard
 - tapOn: 'إنشاء العادة'
+- extendedWaitUntil:
+    visible: 'إضافة عادة جديدة'
+    timeout: 10000
+# Work on the new habit through the search, so it is at the top of the list.
+- runFlow:
+    file: flows/search-habits.yaml
+    env:
+      QUERY: MaestroT
 - extendedWaitUntil:
     visible: 'تفاصيل عادة MaestroT'
     timeout: 10000
@@ -76,6 +91,15 @@ tags:
 - hideKeyboard
 - assertVisible: 'MaestroE'
 - tapOn: 'تحديث العادة'
+# The search for "MaestroT" is still open: the renamed habit leaves the results.
+- extendedWaitUntil:
+    notVisible: 'تفاصيل عادة MaestroT'
+    timeout: 10000
+- tapOn: 'إغلاق البحث'
+- runFlow:
+    file: flows/search-habits.yaml
+    env:
+      QUERY: Maestro
 - extendedWaitUntil:
     visible: 'تفاصيل عادة MaestroE'
     timeout: 10000

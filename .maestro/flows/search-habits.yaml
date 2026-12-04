@@ -1,0 +1,14 @@
+# Open the home search and filter the list by ${QUERY}. The progress counter and
+# the date strip stay visible above the results, and a habit below the fold in a
+# long list comes to the top. "إغلاق البحث" closes it and clears the query.
+appId: com.enjaz.habittracker.preview
+---
+- tapOn:
+    text: 'البحث عن عادة'
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible: 'بحث بالاسم أو الوصف.*'
+    timeout: 10000
+- tapOn: 'بحث بالاسم أو الوصف.*'
+- inputText: ${QUERY}
+- hideKeyboard
