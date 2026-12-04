@@ -1071,14 +1071,21 @@ export interface DeduplicateResult {
  * registers tombstones in deleted_habits, and purges the duplicate records.
  */
 export const deduplicateLocalHabits = async (): Promise<DeduplicateResult> => {
-  let shouldRefreshMemoryMirror = false;
   let sqliteAttempted = false;
 
-  const result = await runSerialized(
+  return runSerialized(
     async (db) => {
       sqliteAttempted = true;
       let mergedHabitsCount = 0;
       let migratedCheckinsCount = 0;
+      // What the merge changes, so the memory mirror can follow the commit row by row.
+      const retiredHabitIds = new Set<string>();
+      const movedCheckins = new Map<string, string>();
+      const removedCheckinIds = new Set<string>();
+      const foldedCheckins = new Map<
+        string,
+        { completed: boolean; count: number; note?: string; updatedAt: string }
+      >();
 
       const habitRows = await db.getAllAsync<{
         id: string;
@@ -1154,11 +1161,19 @@ export const deduplicateLocalHabits = async (): Promise<DeduplicateResult> => {
                   [mergedCompleted, mergedCount, mergedNote, canonicalCheckin.id]
                 );
                 await db.runAsync('DELETE FROM checkins WHERE id = ?;', [dc.id]);
+                foldedCheckins.set(canonicalCheckin.id, {
+                  completed: mergedCompleted === 1,
+                  count: mergedCount,
+                  note: mergedNote || undefined,
+                  updatedAt: canonicalCheckin.updated_at,
+                });
+                removedCheckinIds.add(dc.id);
               } else {
                 await db.runAsync('UPDATE checkins SET habit_id = ? WHERE id = ?;', [
                   canonical.id,
                   dc.id,
                 ]);
+                movedCheckins.set(dc.id, canonical.id);
                 migratedCheckinsCount++;
               }
             }
@@ -1171,12 +1186,39 @@ export const deduplicateLocalHabits = async (): Promise<DeduplicateResult> => {
 
             // Delete duplicate habit
             await db.runAsync('DELETE FROM habits WHERE id = ?;', [dup.id]);
+            retiredHabitIds.add(dup.id);
             mergedHabitsCount++;
           }
         }
       });
 
-      shouldRefreshMemoryMirror = mergedHabitsCount > 0;
+      // Apply the committed merge to the memory mirror in the same tick as the commit, and only
+      // to the rows it changed. Replacing the mirror with a fresh read instead would drop any
+      // save that lands while that read is in flight. A folded row the user changed during the
+      // merge keeps the change, because that save reaches SQLite after this operation.
+      if (retiredHabitIds.size > 0) {
+        memoryHabits = memoryHabits.filter((h) => !retiredHabitIds.has(h.id));
+        memoryCheckins = memoryCheckins
+          .filter((c) => !removedCheckinIds.has(c.id))
+          .map((c) => {
+            const habitId = movedCheckins.get(c.id) ?? c.habitId;
+            const folded = foldedCheckins.get(c.id);
+            if (folded && folded.updatedAt === c.updatedAt) {
+              return {
+                ...c,
+                habitId,
+                completed: folded.completed,
+                count: folded.count,
+                note: folded.note,
+              };
+            }
+            return habitId === c.habitId ? c : { ...c, habitId };
+          })
+          .filter((c) => !retiredHabitIds.has(c.habitId));
+        retiredHabitIds.forEach((id) => {
+          if (!memoryDeletedHabitIds.includes(id)) memoryDeletedHabitIds.push(id);
+        });
+      }
       return { mergedHabitsCount, migratedCheckinsCount };
     },
     () => {
@@ -1215,14 +1257,4 @@ export const deduplicateLocalHabits = async (): Promise<DeduplicateResult> => {
       return { mergedHabitsCount, migratedCheckinsCount };
     }
   );
-
-  // Refresh the in-memory mirror only after the serialized operation has released the queue.
-  // Calling fetchAll* from inside runSerialized would wait behind itself and stall every
-  // later database call for the rest of the session.
-  if (shouldRefreshMemoryMirror) {
-    memoryHabits = await fetchAllHabits();
-    memoryCheckins = await fetchAllCheckins();
-  }
-
-  return result;
 };

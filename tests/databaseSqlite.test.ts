@@ -138,3 +138,71 @@ test('sqlite: a failed merge transaction is not applied to the memory mirror', a
 
   assert.deepEqual((await db.fetchAllHabits()).map((h) => h.id).sort(), ['h_f1', 'h_f2']);
 });
+
+test('sqlite: a merge updates the memory mirror without dropping a save made meanwhile', async () => {
+  await db.resetDatabase();
+  await db.saveHabitRecord(makeHabit('h_m1', 'الصلاة', '2026-09-01T00:00:00.000Z'));
+  await db.saveHabitRecord(makeHabit('h_m2', 'الصلاة', '2026-09-05T00:00:00.000Z'));
+  await db.saveCheckinRecord(makeCheckin('c_m1', 'h_m1', '2026-09-18'));
+  await db.saveCheckinRecord({ ...makeCheckin('c_m2', 'h_m2', '2026-09-18'), count: 3, note: 'ب' });
+  await db.saveCheckinRecord(makeCheckin('c_m3', 'h_m2', '2026-09-19'));
+  await db.saveCheckinRecord(makeCheckin('c_m4', 'h_m1', '2026-09-20'));
+
+  const conn: any = await expoSqliteAdapter.openDatabaseAsync();
+  const realTransaction = conn.withTransactionAsync;
+  const realGetAll = conn.getAllAsync;
+  let committed = false;
+  let savedMeanwhile = false;
+  const saveMeanwhile = () => {
+    savedMeanwhile = true;
+    return db.saveHabitRecord(makeHabit('h_other', 'الماء', '2026-09-10T00:00:00.000Z'));
+  };
+  conn.withTransactionAsync = async (task: () => Promise<void>) => {
+    await realTransaction(task);
+    committed = true;
+  };
+  // The user saves another habit while the merge is still reading after its commit.
+  conn.getAllAsync = async (sql: string, params?: any[]) => {
+    if (committed && !savedMeanwhile && sql.startsWith('SELECT * FROM habits')) {
+      void saveMeanwhile();
+    }
+    return realGetAll(sql, params);
+  };
+  try {
+    const res = await withTimeout(db.deduplicateLocalHabits(), 2000, 'deduplicateLocalHabits');
+    assert.equal(res.mergedHabitsCount, 1);
+    if (!savedMeanwhile) await saveMeanwhile();
+  } finally {
+    conn.withTransactionAsync = realTransaction;
+    conn.getAllAsync = realGetAll;
+  }
+
+  // Read the memory mirror: make SQLite reads fail so the fallback answers.
+  conn.getAllAsync = async () => {
+    throw new Error('simulated read failure');
+  };
+  const originalWarn = console.warn;
+  console.warn = () => {};
+  let mirrorHabits: Habit[];
+  let mirrorCheckins: HabitCheckin[];
+  try {
+    mirrorHabits = await db.fetchAllHabits();
+    mirrorCheckins = await db.fetchAllCheckins();
+  } finally {
+    conn.getAllAsync = realGetAll;
+    console.warn = originalWarn;
+  }
+
+  assert.deepEqual(mirrorHabits.map((h) => h.id).sort(), ['h_m1', 'h_other']);
+  assert.deepEqual(
+    mirrorCheckins
+      .map((c) => ({ id: c.id, habitId: c.habitId, count: c.count, note: c.note }))
+      .sort((a, b) => a.id.localeCompare(b.id)),
+    [
+      { id: 'c_m1', habitId: 'h_m1', count: 3, note: 'ب' },
+      { id: 'c_m3', habitId: 'h_m1', count: 1, note: undefined },
+      { id: 'c_m4', habitId: 'h_m1', count: 1, note: undefined },
+    ]
+  );
+  assert.ok((await db.fetchDeletedHabitIds()).includes('h_m2'));
+});

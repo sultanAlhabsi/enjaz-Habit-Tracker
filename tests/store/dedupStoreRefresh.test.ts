@@ -1,7 +1,7 @@
 /**
- * The startup idle job merges habits that share a name (deduplicateLocalHabits). The
- * store must then reflect the merge in the same session; otherwise the deleted duplicate
- * stays on screen and tapping it writes check-ins for a habit id that no longer exists.
+ * Startup merges habits that share a name (deduplicateLocalHabits) before the store first
+ * shows them; otherwise the deleted duplicate stays on screen and tapping it writes
+ * check-ins for a habit id that no longer exists.
  *
  * Runs the real store and the real database.ts against SQLite (node:sqlite), so the
  * production SQL merge path is exercised rather than the in-memory fallback.
@@ -102,8 +102,13 @@ const makeCheckin = (id: string, habitId: string, daysAgo: number): HabitCheckin
   };
 };
 
-beforeEach(() => {
+beforeEach(async () => {
   jest.useFakeTimers();
+  // Each test seeds its own data, so it also passes when run alone.
+  await db.initDatabase();
+  await db.resetDatabase();
+  useHabitStore.setState({ habits: [], checkins: [] });
+  rescheduleMock.mockClear();
 });
 
 afterEach(() => {
@@ -111,7 +116,6 @@ afterEach(() => {
 });
 
 test('startup merges duplicate habits before the store first shows them', async () => {
-  await db.initDatabase();
   // h_read_a keeps the most check-ins, so it is the canonical habit for "القراءة".
   await db.saveHabitRecord(makeHabit('h_read_a', 'القراءة', '2026-01-01T00:00:00.000Z'));
   await db.saveHabitRecord(makeHabit('h_read_b', '  القراءة ', '2026-02-01T00:00:00.000Z'));
@@ -165,7 +169,7 @@ test('startup merges duplicate habits before the store first shows them', async 
 });
 
 test('manual duplicate cleanup merges habits and loads every check-in', async () => {
-  // The database still holds h_read_a and h_walk from the test above.
+  await db.saveHabitRecord(makeHabit('h_walk', 'المشي', '2026-01-15T00:00:00.000Z'));
   await db.saveHabitRecord(makeHabit('h_x1', 'الماء', '2026-03-01T00:00:00.000Z'));
   await db.saveHabitRecord(makeHabit('h_x2', 'الماء', '2026-03-05T00:00:00.000Z'));
   await db.saveCheckinRecord(makeCheckin('c_x1', 'h_x1', 1));
@@ -181,7 +185,7 @@ test('manual duplicate cleanup merges habits and loads every check-in', async ()
   expect(res.mergedHabitsCount).toBe(1);
 
   const state = useHabitStore.getState();
-  expect(state.habits.map((h) => h.id).sort()).toEqual(['h_read_a', 'h_walk', 'h_x1']);
+  expect(state.habits.map((h) => h.id).sort()).toEqual(['h_walk', 'h_x1']);
   expect(state.checkins.find((c) => c.id === 'c_x2')?.habitId).toBe('h_x1');
   // Every check-in is loaded, so toggling an old day finds its existing record.
   expect(state.checkins.some((c) => c.id === 'c_w_old')).toBe(true);
