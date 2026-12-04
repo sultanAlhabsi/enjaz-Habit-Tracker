@@ -5,4 +5,4 @@ appId: com.enjaz.habittracker.preview
 - tapOn:
     text: ${TAB}
     above:
-      id: "com.android.systemui:id/navigation_bar_frame"
+      id: 'com.android.systemui:id/navigation_bar_frame'

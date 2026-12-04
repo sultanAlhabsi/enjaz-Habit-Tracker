@@ -24,20 +24,20 @@ tags:
 # was created today, it does not count in yesterday's "X من Y" until logged.
 - tapOn: ${output.YESTERDAY}
 - extendedWaitUntil:
-    visible: "تسجيل إتمام MaestroA"
+    visible: 'تسجيل إتمام MaestroA'
     timeout: 5000
-- copyTextFrom: ".* من .* مكتملة"
+- copyTextFrom: '.* من .* مكتملة'
 - runScript:
     file: scripts/read-progress.js
     env:
       KEY: yesterday_before
-- tapOn: "تسجيل إتمام MaestroA"
+- tapOn: 'تسجيل إتمام MaestroA'
 - extendedWaitUntil:
-    visible: "إلغاء إتمام MaestroA"
+    visible: 'إلغاء إتمام MaestroA'
     timeout: 3000
 - takeScreenshot: 05-yesterday-logged
 # Once logged, it joins yesterday's progress: both numbers go up by one.
-- copyTextFrom: ".* من .* مكتملة"
+- copyTextFrom: '.* من .* مكتملة'
 - runScript:
     file: scripts/read-progress.js
     env:
@@ -52,29 +52,29 @@ tags:
 # Today is not affected by yesterday's check-in.
 - tapOn: ${output.TODAY}
 - extendedWaitUntil:
-    visible: "تسجيل إتمام MaestroA"
+    visible: 'تسجيل إتمام MaestroA'
     timeout: 5000
 
 # The retroactive check-in persists across a restart.
 - runFlow: flows/launch.yaml
 - tapOn: ${output.YESTERDAY}
 - extendedWaitUntil:
-    visible: "إلغاء إتمام MaestroA"
+    visible: 'إلغاء إتمام MaestroA'
     timeout: 5000
 # Undo it so later flows start from a clean MaestroA.
-- tapOn: "إلغاء إتمام MaestroA"
+- tapOn: 'إلغاء إتمام MaestroA'
 - extendedWaitUntil:
-    visible: "تسجيل إتمام MaestroA"
+    visible: 'تسجيل إتمام MaestroA'
     timeout: 3000
 - tapOn: ${output.TODAY}
 
 # Week navigation buttons move the strip and come back.
-- tapOn: "الأسبوع السابق"
+- tapOn: 'الأسبوع السابق'
 - assertVisible:
-    text: "الأسبوع التالي"
+    text: 'الأسبوع التالي'
     enabled: true
-- tapOn: "الأسبوع التالي"
+- tapOn: 'الأسبوع التالي'
 - tapOn: ${output.TODAY}
 - extendedWaitUntil:
-    visible: "تسجيل إتمام MaestroA"
+    visible: 'تسجيل إتمام MaestroA'
     timeout: 5000

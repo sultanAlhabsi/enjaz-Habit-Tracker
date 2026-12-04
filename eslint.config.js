@@ -44,6 +44,22 @@ module.exports = defineConfig([
     },
   },
   {
+    // Maestro E2E helpers run in Maestro's GraalJS runtime, which provides these
+    // globals (KEY is passed per flow through runScript env); its docs use `var`.
+    files: ['.maestro/scripts/**/*.js'],
+    languageOptions: {
+      sourceType: 'script',
+      globals: {
+        maestro: 'readonly',
+        output: 'writable',
+        KEY: 'readonly',
+      },
+    },
+    rules: {
+      'no-var': 'off',
+    },
+  },
+  {
     files: ['tests/**/*.test.ts'],
     languageOptions: {
       globals: {

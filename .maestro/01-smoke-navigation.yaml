@@ -5,35 +5,35 @@ tags:
   - smoke
 ---
 - runFlow: flows/launch.yaml
-- assertVisible: "العادات"
-- assertVisible: "إنجاز اليوم"
-- assertVisible: "البحث عن عادة"
+- assertVisible: 'العادات'
+- assertVisible: 'إنجاز اليوم'
+- assertVisible: 'البحث عن عادة'
 - takeScreenshot: 01-home
 
 - runFlow:
     file: flows/go-tab.yaml
     env:
-      TAB: "الإحصائيات"
+      TAB: 'الإحصائيات'
 - extendedWaitUntil:
-    visible: "الالتزام الشهري"
+    visible: 'الالتزام الشهري'
     timeout: 10000
-- assertVisible: "أعلى سلسلة"
+- assertVisible: 'أعلى سلسلة'
 - takeScreenshot: 01-statistics
 
 - runFlow:
     file: flows/go-tab.yaml
     env:
-      TAB: "الإعدادات"
+      TAB: 'الإعدادات'
 - extendedWaitUntil:
-    visible: "المظهر والتفضيلات"
+    visible: 'المظهر والتفضيلات'
     timeout: 10000
 - takeScreenshot: 01-settings
 
 - runFlow:
     file: flows/go-tab.yaml
     env:
-      TAB: "الرئيسية"
+      TAB: 'الرئيسية'
 - extendedWaitUntil:
-    visible: "إضافة عادة جديدة"
+    visible: 'إضافة عادة جديدة'
     timeout: 10000
-- assertNotVisible: "حدث خطأ غير متوقع"
+- assertNotVisible: 'حدث خطأ غير متوقع'
