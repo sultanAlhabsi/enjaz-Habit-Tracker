@@ -1,5 +1,13 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { View, StyleSheet, ScrollView, Pressable, Share } from 'react-native';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import {
+  View,
+  StyleSheet,
+  ScrollView,
+  Pressable,
+  Share,
+  Keyboard,
+  type LayoutChangeEvent,
+} from 'react-native';
 import { appAlert } from '../services/alertService';
 import { Text } from '../components/common/AppText';
 import { Ionicons } from '@expo/vector-icons';
@@ -190,6 +198,47 @@ export const HabitDetailsScreen: React.FC<HabitDetailsScreenProps> = ({ route, n
     }
   }, [habit, effectiveHabitCheckins]);
 
+  // The app draws edge-to-edge, so Android does not shrink the window when the
+  // keyboard opens and the note field would sit behind it. Pad the scroll
+  // content by the keyboard height and scroll the notes section into view when
+  // its field gets focus.
+  const scrollRef = useRef<ScrollView>(null);
+  const notesSectionY = useRef(0);
+  const pendingNotesScroll = useRef(false);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+
+  const scrollToNotes = useCallback(() => {
+    scrollRef.current?.scrollTo({
+      y: Math.max(0, notesSectionY.current - spacing.base),
+      animated: true,
+    });
+  }, [spacing.base]);
+
+  useEffect(() => {
+    const showSub = Keyboard.addListener('keyboardDidShow', (event) => {
+      setKeyboardHeight(event.endCoordinates.height);
+      if (pendingNotesScroll.current) {
+        pendingNotesScroll.current = false;
+        // Scroll again once the keyboard padding is laid out.
+        requestAnimationFrame(scrollToNotes);
+      }
+    });
+    const hideSub = Keyboard.addListener('keyboardDidHide', () => setKeyboardHeight(0));
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, [scrollToNotes]);
+
+  const handleNotesComposerFocus = useCallback(() => {
+    pendingNotesScroll.current = true;
+    scrollToNotes();
+  }, [scrollToNotes]);
+
+  const handleNotesLayout = useCallback((event: LayoutChangeEvent) => {
+    notesSectionY.current = event.nativeEvent.layout.y;
+  }, []);
+
   if (!habit || !stats || !category || !streakStatus || !consistencyPattern) {
     return (
       <View style={[styles.container, { backgroundColor: theme.background }]}>
@@ -315,10 +364,12 @@ export const HabitDetailsScreen: React.FC<HabitDetailsScreenProps> = ({ route, n
       />
 
       <ScrollView
+        ref={scrollRef}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
           padding: spacing.base,
-          paddingBottom: insets.bottom + 40,
+          paddingBottom: insets.bottom + 40 + keyboardHeight,
         }}
       >
         {/* Archived Banner if applicable */}
@@ -700,18 +751,21 @@ export const HabitDetailsScreen: React.FC<HabitDetailsScreenProps> = ({ route, n
         />
 
         {/* Daily Reflection Notes & Habit Diary */}
-        <HabitNotesSection
-          habit={habit}
-          selectedDate={selectedDate}
-          currentCheckin={activeCheckin}
-          allNotes={allHabitNotes}
-          onSaveNote={async (date, note) => {
-            await updateCheckinNote(habit.id, date, note);
-          }}
-          onDeleteNote={async (date) => {
-            await deleteCheckinNote(habit.id, date);
-          }}
-        />
+        <View onLayout={handleNotesLayout}>
+          <HabitNotesSection
+            habit={habit}
+            selectedDate={selectedDate}
+            currentCheckin={activeCheckin}
+            allNotes={allHabitNotes}
+            onSaveNote={async (date, note) => {
+              await updateCheckinNote(habit.id, date, note);
+            }}
+            onDeleteNote={async (date) => {
+              await deleteCheckinNote(habit.id, date);
+            }}
+            onComposerFocus={handleNotesComposerFocus}
+          />
+        </View>
 
         {/* Day-of-Week Consistency Pattern */}
         <HabitConsistencyCard consistencyPattern={consistencyPattern} habitColor={habit.color} />
