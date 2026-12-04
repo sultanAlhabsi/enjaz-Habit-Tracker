@@ -332,6 +332,25 @@ export const isHabitScheduledForDate = (habit: Habit, dateStr: string): boolean 
 };
 
 /**
+ * Local calendar day (YYYY-MM-DD) of a stored timestamp.
+ *
+ * createdAt and archivedAt are saved as UTC ISO strings (dayjs().toISOString()),
+ * while every schedule comparison uses local calendar days. Slicing the ISO
+ * string gives the UTC day, which is off by one for anything saved near midnight
+ * (e.g. 00:00-04:00 in UTC+4). Date-only values are already local days.
+ */
+export const toLocalDateString = (value: string | null | undefined): string => {
+  if (!value) return '';
+  if (value.length <= 10) return value;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value.slice(0, 10);
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+};
+
+/**
  * Check if a habit is scheduled to be done on a specific date (YYYY-MM-DD)
  * @param habit Habit object
  * @param dateStr Date in YYYY-MM-DD format
@@ -341,14 +360,14 @@ export const isHabitDueOnDate = (habit: Habit, dateStr: string, requireActive = 
   if (requireActive && (!habit.isActive || habit.archivedAt)) return false;
 
   const targetDateOnly = dateStr.slice(0, 10);
-  const createdDateOnly = (habit.createdAt || '').slice(0, 10);
+  const createdDateOnly = toLocalDateString(habit.createdAt);
 
   // If date is before habit creation, it wasn't due then
   if (createdDateOnly && targetDateOnly < createdDateOnly) return false;
 
   // If habit was archived, it was not due on dates after archive date
   if (habit.archivedAt) {
-    const archivedDateOnly = habit.archivedAt.slice(0, 10);
+    const archivedDateOnly = toLocalDateString(habit.archivedAt);
     if (targetDateOnly > archivedDateOnly) return false;
   }
 
@@ -725,7 +744,7 @@ export const calculateHabitStats = (
     return calculateMonthlyStatsInternal(habit, completedDates, today, totalCompletions);
   }
 
-  const createdDateStr = (habit.createdAt || '').slice(0, 10) || todayStr;
+  const createdDateStr = toLocalDateString(habit.createdAt) || todayStr;
 
   // Find earliest relevant date string without Dayjs allocations
   let earliestDateStr = createdDateStr;
@@ -753,7 +772,7 @@ export const calculateHabitStats = (
   const isMonthlyDay = habit.frequency === 'monthly_day';
   const targetMonthlyDay = habit.monthlyDay || 1;
   const freqDays = Array.isArray(habit.frequencyDays) ? habit.frequencyDays : [];
-  const archivedDateStr = habit.archivedAt ? habit.archivedAt.slice(0, 10) : null;
+  const archivedDateStr = habit.archivedAt ? toLocalDateString(habit.archivedAt) : null;
 
   while (curNativeDate.getTime() <= endNativeTime) {
     const y = curNativeDate.getUTCFullYear();
@@ -853,6 +872,34 @@ export const getHabitsForDate = (
 
     return false;
   });
+};
+
+/**
+ * Whether a habit counts toward the "X من Y مكتملة" progress of dateStr: it was
+ * due that day (created on or before it), or it was actually logged that day.
+ * Habits that getHabitsForDate lists on a past day only so they can be logged
+ * retroactively do not count until they are logged.
+ */
+export const countsTowardDayProgress = (
+  habit: Habit,
+  dateStr: string,
+  isCompletedThatDay: boolean
+): boolean => isCompletedThatDay || isHabitDueOnDate(habit, dateStr, true);
+
+/**
+ * Habits that make up the daily progress of dateStr (see countsTowardDayProgress).
+ */
+export const getProgressHabitsForDate = (
+  habits: Habit[],
+  allCheckins: HabitCheckin[],
+  dateStr: string
+): Habit[] => {
+  const completedHabitIdsOnDate = new Set(
+    allCheckins.filter((c) => c.date === dateStr && c.completed).map((c) => c.habitId)
+  );
+  return getHabitsForDate(habits, allCheckins, dateStr).filter((h) =>
+    countsTowardDayProgress(h, dateStr, completedHabitIdsOnDate.has(h.id))
+  );
 };
 
 /**
@@ -1069,8 +1116,8 @@ export const calculateOverallStats = (
   // Build a Set of `habitId:date` for completed checkins - O(1) lookup instead of O(n)
   const completedSet = new Set(completedCheckins.map((c) => `${c.habitId}:${c.date}`));
 
-  // Relevant habits for the selected date
-  const relevantHabits = getHabitsForDate(habits, allCheckins, selectedDate);
+  // Habits that count toward the selected date's progress
+  const relevantHabits = getProgressHabitsForDate(habits, allCheckins, selectedDate);
   const todayCompletedCount = relevantHabits.filter((h) =>
     completedSet.has(`${h.id}:${selectedDate}`)
   ).length;
@@ -1364,7 +1411,7 @@ export const formatDailySummaryForShare = (
   allCheckins: HabitCheckin[]
 ): string => {
   const dateFormatted = formatArabicDate(dateStr);
-  const dueHabits = getHabitsForDate(habits, allCheckins, dateStr);
+  const dueHabits = getProgressHabitsForDate(habits, allCheckins, dateStr);
 
   if (dueHabits.length === 0) {
     return appendDownloadLink(`تطبيق إنجاز | ${dateFormatted}\nلا توجد عادات مجدولة لهذا اليوم.`);
@@ -1919,7 +1966,7 @@ export const formatHabitStatsForShare = (
     `إنجازي في عادة: ${habit.name}`,
     `• السلسلة الحالية: ${currentStreakText}`,
     `• أطول سلسلة: ${bestStreakText}`,
-    `• مرحلة الالتزام: ${milestone.currentTier.name} (${toArabicNumerals(milestone.currentTier.days)} يوم)`,
+    `• مرحلة الالتزام: ${milestone.currentTier.name}${milestone.currentTier.days > 0 ? ` (${formatArabicDaysCount(milestone.currentTier.days)})` : ''}`,
     `• إجمالي الإنجازات: ${toArabicNumerals(stats.totalCompletions)} ${habit.unit}`,
     `• نسبة الالتزام: ${toArabicNumerals(stats.completionRate)}٪`,
   ];
@@ -2240,6 +2287,23 @@ export const formatArabicCount = (
   if (safe === 2) return dual;
   if (safe >= 3 && safe <= 10) return `${toArabicNumerals(safe)} ${plural}`;
   return `${toArabicNumerals(safe)} ${fallbackUnit}`;
+};
+
+/**
+ * "مرة" with Arabic number agreement: مرة واحدة، مرتان، ٣ مرات، ١١ مرة.
+ */
+export const formatArabicTimesCount = (count: number): string =>
+  formatArabicCount(count, 'مرة واحدة', 'مرتان', 'مرات', 'مرة');
+
+/**
+ * "إنجاز" with Arabic number agreement: إنجاز واحد، إنجازان، ٤ إنجازات،
+ * ١٢ إنجازًا، ١٠٠ إنجاز.
+ */
+export const formatArabicCompletionsCount = (count: number): string => {
+  const safe = Math.max(0, Math.floor(count || 0));
+  if (safe === 0) return '٠ إنجاز';
+  const overTenUnit = safe >= 11 && safe <= 99 ? 'إنجازًا' : 'إنجاز';
+  return formatArabicCount(safe, 'إنجاز واحد', 'إنجازان', 'إنجازات', overTenUnit);
 };
 
 /**

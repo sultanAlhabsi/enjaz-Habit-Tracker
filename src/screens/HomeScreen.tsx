@@ -38,6 +38,7 @@ import { HABIT_CATEGORIES, HabitCategory, HABIT_SORT_OPTIONS, Habit } from '../t
 import {
   calculateHabitStats,
   calculateCurrentStreakFromDates,
+  countsTowardDayProgress,
   getHabitsForDate,
   filterHabitsByQuery,
   formatDailySummaryForShare,
@@ -208,12 +209,18 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
     [scheduledHabits, checkins, selectedDate]
   );
 
-  // Fast O(dueHabits) daily progress calculation - replaces heavy multi-year calculateOverallStats
+  // Fast O(dueHabits) daily progress calculation - replaces heavy multi-year calculateOverallStats.
+  // On a past day the list also shows habits created later (to log them retroactively);
+  // those only count toward "X من Y" once they are logged that day.
   const dailyStats = useMemo(() => {
-    const todayTotalCount = dueHabits.length;
-    const todayCompletedCount = dueHabits.filter(
-      (h) => checkinsMap.get(`${h.id}:${selectedDate}`)?.completed
-    ).length;
+    let todayTotalCount = 0;
+    let todayCompletedCount = 0;
+    for (const h of dueHabits) {
+      const isCompleted = Boolean(checkinsMap.get(`${h.id}:${selectedDate}`)?.completed);
+      if (!countsTowardDayProgress(h, selectedDate, isCompleted)) continue;
+      todayTotalCount++;
+      if (isCompleted) todayCompletedCount++;
+    }
     const todayCompletionRate =
       todayTotalCount > 0 ? Math.round((todayCompletedCount / todayTotalCount) * 100) : 0;
     return {
