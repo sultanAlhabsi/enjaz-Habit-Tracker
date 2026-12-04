@@ -875,6 +875,34 @@ export const getHabitsForDate = (
 };
 
 /**
+ * Whether a habit counts toward the "X من Y مكتملة" progress of dateStr: it was
+ * due that day (created on or before it), or it was actually logged that day.
+ * Habits that getHabitsForDate lists on a past day only so they can be logged
+ * retroactively do not count until they are logged.
+ */
+export const countsTowardDayProgress = (
+  habit: Habit,
+  dateStr: string,
+  isCompletedThatDay: boolean
+): boolean => isCompletedThatDay || isHabitDueOnDate(habit, dateStr, true);
+
+/**
+ * Habits that make up the daily progress of dateStr (see countsTowardDayProgress).
+ */
+export const getProgressHabitsForDate = (
+  habits: Habit[],
+  allCheckins: HabitCheckin[],
+  dateStr: string
+): Habit[] => {
+  const completedHabitIdsOnDate = new Set(
+    allCheckins.filter((c) => c.date === dateStr && c.completed).map((c) => c.habitId)
+  );
+  return getHabitsForDate(habits, allCheckins, dateStr).filter((h) =>
+    countsTowardDayProgress(h, dateStr, completedHabitIdsOnDate.has(h.id))
+  );
+};
+
+/**
  * Retrieve habits that are active, non-archived, scheduled on dateStr, and not completed yet.
  */
 export const getPendingDueHabitsForDate = (
@@ -1088,8 +1116,8 @@ export const calculateOverallStats = (
   // Build a Set of `habitId:date` for completed checkins - O(1) lookup instead of O(n)
   const completedSet = new Set(completedCheckins.map((c) => `${c.habitId}:${c.date}`));
 
-  // Relevant habits for the selected date
-  const relevantHabits = getHabitsForDate(habits, allCheckins, selectedDate);
+  // Habits that count toward the selected date's progress
+  const relevantHabits = getProgressHabitsForDate(habits, allCheckins, selectedDate);
   const todayCompletedCount = relevantHabits.filter((h) =>
     completedSet.has(`${h.id}:${selectedDate}`)
   ).length;
@@ -1383,7 +1411,7 @@ export const formatDailySummaryForShare = (
   allCheckins: HabitCheckin[]
 ): string => {
   const dateFormatted = formatArabicDate(dateStr);
-  const dueHabits = getHabitsForDate(habits, allCheckins, dateStr);
+  const dueHabits = getProgressHabitsForDate(habits, allCheckins, dateStr);
 
   if (dueHabits.length === 0) {
     return appendDownloadLink(`تطبيق إنجاز | ${dateFormatted}\nلا توجد عادات مجدولة لهذا اليوم.`);
