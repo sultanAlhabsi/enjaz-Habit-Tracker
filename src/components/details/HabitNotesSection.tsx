@@ -21,10 +21,20 @@ interface HabitNotesSectionProps {
   allNotes: HabitCheckin[];
   onSaveNote: (date: string, note: string) => Promise<void>;
   onDeleteNote: (date: string) => Promise<void>;
+  /** Called when the note field gets focus, so the screen can scroll it above the keyboard. */
+  onComposerFocus?: () => void;
 }
 
 export const HabitNotesSection: React.FC<HabitNotesSectionProps> = React.memo(
-  ({ habit, selectedDate, currentCheckin, allNotes, onSaveNote, onDeleteNote }) => {
+  ({
+    habit,
+    selectedDate,
+    currentCheckin,
+    allNotes,
+    onSaveNote,
+    onDeleteNote,
+    onComposerFocus,
+  }) => {
     const { theme, radius, spacing, typography, touchTarget } = useTheme();
 
     const [isComposing, setIsComposing] = useState(false);
@@ -185,6 +195,7 @@ export const HabitNotesSection: React.FC<HabitNotesSectionProps> = React.memo(
                 placeholderTextColor={theme.textMuted}
                 value={noteText}
                 onChangeText={handleTextChange}
+                onFocus={onComposerFocus}
                 style={[
                   styles.textInput,
                   {
