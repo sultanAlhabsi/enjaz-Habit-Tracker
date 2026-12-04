@@ -9,84 +9,84 @@ tags:
 - runFlow:
     file: flows/go-tab.yaml
     env:
-      TAB: "الإعدادات"
+      TAB: 'الإعدادات'
 - extendedWaitUntil:
-    visible: "المظهر والتفضيلات"
+    visible: 'المظهر والتفضيلات'
     timeout: 10000
 
 # Dark theme, then back to light (the preview app's current choice).
-- tapOn: "اختيار مظهر داكن"
+- tapOn: 'اختيار مظهر داكن'
 - assertVisible:
-    text: "اختيار مظهر داكن"
+    text: 'اختيار مظهر داكن'
     selected: true
 - takeScreenshot: 09-dark-theme
-- tapOn: "اختيار مظهر فاتح"
+- tapOn: 'اختيار مظهر فاتح'
 - assertVisible:
-    text: "اختيار مظهر فاتح"
+    text: 'اختيار مظهر فاتح'
     selected: true
 
 # Haptics toggle flips and flips back.
 - assertVisible:
-    text: "التفاعل اللمسي"
+    text: 'التفاعل اللمسي'
     checked: true
 - tapOn:
-    text: "التفاعل اللمسي"
+    text: 'التفاعل اللمسي'
     checked: true
 - assertVisible:
-    text: "التفاعل اللمسي"
+    text: 'التفاعل اللمسي'
     checked: false
 - tapOn:
-    text: "التفاعل اللمسي"
+    text: 'التفاعل اللمسي'
     checked: false
 - assertVisible:
-    text: "التفاعل اللمسي"
+    text: 'التفاعل اللمسي'
     checked: true
 
 # Onboarding guide (revisit mode): walk the slides, leave without adding habits.
 - scrollUntilVisible:
-    element: "دليل البداية والترحيب.*"
+    element: 'دليل البداية والترحيب.*'
     direction: DOWN
-- tapOn: "دليل البداية والترحيب.*"
+- tapOn: 'دليل البداية والترحيب.*'
 - extendedWaitUntil:
-    visible: "متابعة"
+    visible: 'متابعة'
     timeout: 10000
 - takeScreenshot: 09-onboarding-1
 # Revisit mode shows "إغلاق" instead of "تخطي". Four slides: two "متابعة",
 # then "ابدأ رحلتك", then the starter pack.
-- assertVisible: "إغلاق"
-- tapOn: "متابعة"
+- assertVisible: 'إغلاق'
+- tapOn: 'متابعة'
 - takeScreenshot: 09-onboarding-2
-- tapOn: "متابعة"
+- tapOn: 'متابعة'
 - extendedWaitUntil:
-    visible: "ابدأ رحلتك.*"
+    visible: 'ابدأ رحلتك.*'
     timeout: 5000
 - takeScreenshot: 09-onboarding-3
-- tapOn: "ابدأ رحلتك.*"
+- tapOn: 'ابدأ رحلتك.*'
 - extendedWaitUntil:
-    visible: "ابدأ عاداتك فوراً.*"
+    visible: 'ابدأ عاداتك فوراً.*'
     timeout: 5000
 - takeScreenshot: 09-onboarding-starter
 # Leave with "إغلاق" so no starter habits are added.
-- tapOn: "إغلاق"
+- tapOn: 'إغلاق'
 - extendedWaitUntil:
-    visible: "دليل البداية والترحيب.*"
+    visible: 'دليل البداية والترحيب.*'
     timeout: 10000
 
 # Contact screen opens and closes (nothing is sent).
-- tapOn: "تواصل معنا والملاحظات.*"
+- tapOn: 'تواصل معنا والملاحظات.*'
 - extendedWaitUntil:
-    visible: "رجوع"
+    visible: 'رجوع'
     timeout: 10000
 - takeScreenshot: 09-contact
-- tapOn: "رجوع"
+- tapOn: 'رجوع'
 - extendedWaitUntil:
-    visible: "دليل البداية والترحيب.*"
+    visible: 'دليل البداية والترحيب.*'
     timeout: 10000
 
 # The footer shows the real app version from the build, not a hardcoded 1.0.0.
 - scrollUntilVisible:
-    element: "إنجاز • الإصدار .*"
+    element: 'إنجاز • الإصدار .*'
     direction: DOWN
-- assertVisible: "إنجاز • الإصدار [٠-٩]+٫[٠-٩]+٫[٠-٩]+"
-- assertNotVisible: "إنجاز • الإصدار ١.٠.٠"
-- assertNotVisible: "حدث خطأ غير متوقع"
+- assertVisible: 'إنجاز • الإصدار [٠-٩]+٫[٠-٩]+٫[٠-٩]+'
+- assertNotVisible: 'إنجاز • الإصدار ١.٠.٠'
+- assertNotVisible: 'حدث خطأ غير متوقع'

@@ -5,33 +5,33 @@ appId: com.enjaz.habittracker.preview
 - runFlow: launch.yaml
 - repeat:
     while:
-      visible: "خيارات سريعة لعادة Maestro.*"
+      visible: 'خيارات سريعة لعادة Maestro.*'
     commands:
       - runFlow:
           file: delete-habit.yaml
           env:
-            NAME: "Maestro.*"
+            NAME: 'Maestro.*'
 - runFlow:
     file: go-tab.yaml
     env:
-      TAB: "الإعدادات"
+      TAB: 'الإعدادات'
 - scrollUntilVisible:
-    element: "العادات المؤرشفة.*"
+    element: 'العادات المؤرشفة.*'
     direction: DOWN
-- tapOn: "العادات المؤرشفة.*"
+- tapOn: 'العادات المؤرشفة.*'
 # The archive screen has a back button; Settings does not.
 - extendedWaitUntil:
-    visible: "رجوع"
+    visible: 'رجوع'
     timeout: 10000
 - repeat:
     while:
-      visible: "Maestro.*"
+      visible: 'Maestro.*'
     commands:
       - tapOn:
-          text: "حذف"
-          below: "Maestro.*"
-      - tapOn: "حذف نهائي"
+          text: 'حذف'
+          below: 'Maestro.*'
+      - tapOn: 'حذف نهائي'
       - extendedWaitUntil:
-          notVisible: "حذف نهائي"
+          notVisible: 'حذف نهائي'
           timeout: 30000
 - back

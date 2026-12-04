@@ -5,5 +5,5 @@ appId: com.enjaz.habittracker.preview
     appId: com.enjaz.habittracker.preview
     stopApp: true
 - extendedWaitUntil:
-    visible: "إضافة عادة جديدة"
+    visible: 'إضافة عادة جديدة'
     timeout: 25000

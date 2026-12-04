@@ -1,7 +1,7 @@
 # Maestro workspace config for Enjaz E2E tests.
 # Runs against the PREVIEW build only (com.enjaz.habittracker.preview).
 flows:
-  - "*.yaml"
+  - '*.yaml'
 executionOrder:
   continueOnFailure: true
   flowsOrder:

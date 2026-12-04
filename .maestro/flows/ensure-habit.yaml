@@ -4,7 +4,7 @@ appId: com.enjaz.habittracker.preview
 ---
 - runFlow:
     when:
-      notVisible: "تفاصيل عادة ${NAME}"
+      notVisible: 'تفاصيل عادة ${NAME}'
     file: create-habit.yaml
     env:
       NAME: ${NAME}

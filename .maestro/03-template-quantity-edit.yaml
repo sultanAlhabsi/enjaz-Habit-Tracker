@@ -5,80 +5,80 @@ tags:
   - core
 ---
 - runFlow: flows/launch.yaml
-- tapOn: "إضافة عادة جديدة"
+- tapOn: 'إضافة عادة جديدة'
 - extendedWaitUntil:
-    visible: "عادة جديدة"
+    visible: 'عادة جديدة'
     timeout: 10000
 - tapOn:
-    text: "مسح المسودة والبدء من جديد"
+    text: 'مسح المسودة والبدء من جديد'
     optional: true
 
 # The water template fills the form: name, 8 cups goal.
-- tapOn: "استخدام نموذج شرب 2 لتر ماء"
+- tapOn: 'استخدام نموذج شرب 2 لتر ماء'
 - takeScreenshot: 03-template-filled
-- tapOn: "اسم العادة.*"
+- tapOn: 'اسم العادة.*'
 - eraseText: 40
 - inputText: MaestroT
 - hideKeyboard
-- tapOn: "إنشاء العادة"
+- tapOn: 'إنشاء العادة'
 - extendedWaitUntil:
-    visible: "تفاصيل عادة MaestroT"
+    visible: 'تفاصيل عادة MaestroT'
     timeout: 10000
 - assertVisible: "تسجيل كمية MaestroT \\(0/8 كوب\\)"
 
 # Tapping the circle of a quantity habit adds one.
-- tapOn: "تسجيل كمية MaestroT.*"
+- tapOn: 'تسجيل كمية MaestroT.*'
 - extendedWaitUntil:
     visible: "تسجيل كمية MaestroT \\(1/8 كوب\\)"
     timeout: 3000
 
 # The quantity sheet: +1 then save.
 - tapOn:
-    text: "تعديل الكمية المسجلة"
-    below: "MaestroT"
+    text: 'تعديل الكمية المسجلة'
+    below: 'MaestroT'
 - extendedWaitUntil:
-    visible: "إغلاق نافذة تسجيل الكمية"
+    visible: 'إغلاق نافذة تسجيل الكمية'
     timeout: 5000
 - takeScreenshot: 03-quantity-sheet
-- tapOn: "زيادة الكمية بواحد"
-- tapOn: "حفظ الكمية"
+- tapOn: 'زيادة الكمية بواحد'
+- tapOn: 'حفظ الكمية'
 - extendedWaitUntil:
     visible: "تسجيل كمية MaestroT \\(2/8 كوب\\)"
     timeout: 5000
 
 # "Set to goal" completes the habit in one step.
 - tapOn:
-    text: "تعديل الكمية المسجلة"
-    below: "MaestroT"
+    text: 'تعديل الكمية المسجلة'
+    below: 'MaestroT'
 - extendedWaitUntil:
-    visible: "تعيين الحد الأدنى مباشرة"
+    visible: 'تعيين الحد الأدنى مباشرة'
     timeout: 5000
-- tapOn: "تعيين الحد الأدنى مباشرة"
-- tapOn: "حفظ الكمية"
+- tapOn: 'تعيين الحد الأدنى مباشرة'
+- tapOn: 'حفظ الكمية'
 - extendedWaitUntil:
     visible: "تسجيل كمية MaestroT \\(8/8 كوب\\)"
     timeout: 5000
 - takeScreenshot: 03-quantity-done
 
 # Rename through the quick-actions sheet.
-- tapOn: "خيارات سريعة لعادة MaestroT"
-- tapOn: "تعديل بيانات العادة"
+- tapOn: 'خيارات سريعة لعادة MaestroT'
+- tapOn: 'تعديل بيانات العادة'
 - extendedWaitUntil:
-    visible: "تعديل العادة"
+    visible: 'تعديل العادة'
     timeout: 10000
 # The field is right-aligned (RTL), so a tap lands left of the Latin name and
 # puts the cursor at its start, where eraseText deletes nothing. D-pad down on
 # a single-line field moves the cursor to the end of the text first.
-- tapOn: "MaestroT"
+- tapOn: 'MaestroT'
 - pressKey: Remote Dpad Down
 - eraseText: 20
 - inputText: MaestroE
 - hideKeyboard
-- assertVisible: "MaestroE"
-- tapOn: "تحديث العادة"
+- assertVisible: 'MaestroE'
+- tapOn: 'تحديث العادة'
 - extendedWaitUntil:
-    visible: "تفاصيل عادة MaestroE"
+    visible: 'تفاصيل عادة MaestroE'
     timeout: 10000
-- assertNotVisible: "تفاصيل عادة MaestroT"
+- assertNotVisible: 'تفاصيل عادة MaestroT'
 # The rename keeps today's logged quantity.
 - assertVisible: "تسجيل كمية MaestroE \\(8/8 كوب\\)"
