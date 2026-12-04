@@ -332,6 +332,25 @@ export const isHabitScheduledForDate = (habit: Habit, dateStr: string): boolean 
 };
 
 /**
+ * Local calendar day (YYYY-MM-DD) of a stored timestamp.
+ *
+ * createdAt and archivedAt are saved as UTC ISO strings (dayjs().toISOString()),
+ * while every schedule comparison uses local calendar days. Slicing the ISO
+ * string gives the UTC day, which is off by one for anything saved near midnight
+ * (e.g. 00:00-04:00 in UTC+4). Date-only values are already local days.
+ */
+export const toLocalDateString = (value: string | null | undefined): string => {
+  if (!value) return '';
+  if (value.length <= 10) return value;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value.slice(0, 10);
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+};
+
+/**
  * Check if a habit is scheduled to be done on a specific date (YYYY-MM-DD)
  * @param habit Habit object
  * @param dateStr Date in YYYY-MM-DD format
@@ -341,14 +360,14 @@ export const isHabitDueOnDate = (habit: Habit, dateStr: string, requireActive = 
   if (requireActive && (!habit.isActive || habit.archivedAt)) return false;
 
   const targetDateOnly = dateStr.slice(0, 10);
-  const createdDateOnly = (habit.createdAt || '').slice(0, 10);
+  const createdDateOnly = toLocalDateString(habit.createdAt);
 
   // If date is before habit creation, it wasn't due then
   if (createdDateOnly && targetDateOnly < createdDateOnly) return false;
 
   // If habit was archived, it was not due on dates after archive date
   if (habit.archivedAt) {
-    const archivedDateOnly = habit.archivedAt.slice(0, 10);
+    const archivedDateOnly = toLocalDateString(habit.archivedAt);
     if (targetDateOnly > archivedDateOnly) return false;
   }
 
@@ -725,7 +744,7 @@ export const calculateHabitStats = (
     return calculateMonthlyStatsInternal(habit, completedDates, today, totalCompletions);
   }
 
-  const createdDateStr = (habit.createdAt || '').slice(0, 10) || todayStr;
+  const createdDateStr = toLocalDateString(habit.createdAt) || todayStr;
 
   // Find earliest relevant date string without Dayjs allocations
   let earliestDateStr = createdDateStr;
@@ -753,7 +772,7 @@ export const calculateHabitStats = (
   const isMonthlyDay = habit.frequency === 'monthly_day';
   const targetMonthlyDay = habit.monthlyDay || 1;
   const freqDays = Array.isArray(habit.frequencyDays) ? habit.frequencyDays : [];
-  const archivedDateStr = habit.archivedAt ? habit.archivedAt.slice(0, 10) : null;
+  const archivedDateStr = habit.archivedAt ? toLocalDateString(habit.archivedAt) : null;
 
   while (curNativeDate.getTime() <= endNativeTime) {
     const y = curNativeDate.getUTCFullYear();
