@@ -1938,7 +1938,7 @@ export const formatHabitStatsForShare = (
     `إنجازي في عادة: ${habit.name}`,
     `• السلسلة الحالية: ${currentStreakText}`,
     `• أطول سلسلة: ${bestStreakText}`,
-    `• مرحلة الالتزام: ${milestone.currentTier.name} (${toArabicNumerals(milestone.currentTier.days)} يوم)`,
+    `• مرحلة الالتزام: ${milestone.currentTier.name}${milestone.currentTier.days > 0 ? ` (${formatArabicDaysCount(milestone.currentTier.days)})` : ''}`,
     `• إجمالي الإنجازات: ${toArabicNumerals(stats.totalCompletions)} ${habit.unit}`,
     `• نسبة الالتزام: ${toArabicNumerals(stats.completionRate)}٪`,
   ];
@@ -2259,6 +2259,23 @@ export const formatArabicCount = (
   if (safe === 2) return dual;
   if (safe >= 3 && safe <= 10) return `${toArabicNumerals(safe)} ${plural}`;
   return `${toArabicNumerals(safe)} ${fallbackUnit}`;
+};
+
+/**
+ * "مرة" with Arabic number agreement: مرة واحدة، مرتان، ٣ مرات، ١١ مرة.
+ */
+export const formatArabicTimesCount = (count: number): string =>
+  formatArabicCount(count, 'مرة واحدة', 'مرتان', 'مرات', 'مرة');
+
+/**
+ * "إنجاز" with Arabic number agreement: إنجاز واحد، إنجازان، ٤ إنجازات،
+ * ١٢ إنجازًا، ١٠٠ إنجاز.
+ */
+export const formatArabicCompletionsCount = (count: number): string => {
+  const safe = Math.max(0, Math.floor(count || 0));
+  if (safe === 0) return '٠ إنجاز';
+  const overTenUnit = safe >= 11 && safe <= 99 ? 'إنجازًا' : 'إنجاز';
+  return formatArabicCount(safe, 'إنجاز واحد', 'إنجازان', 'إنجازات', overTenUnit);
 };
 
 /**
