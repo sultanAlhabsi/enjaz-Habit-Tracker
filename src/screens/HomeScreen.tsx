@@ -40,6 +40,7 @@ import {
   calculateCurrentStreakFromDates,
   countsTowardDayProgress,
   getHabitsForDate,
+  isCheckinLogged,
   filterHabitsByQuery,
   formatDailySummaryForShare,
   isHabitDueOnDate,
@@ -216,10 +217,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
     let todayTotalCount = 0;
     let todayCompletedCount = 0;
     for (const h of dueHabits) {
-      const isCompleted = Boolean(checkinsMap.get(`${h.id}:${selectedDate}`)?.completed);
-      if (!countsTowardDayProgress(h, selectedDate, isCompleted)) continue;
+      const checkin = checkinsMap.get(`${h.id}:${selectedDate}`);
+      if (!countsTowardDayProgress(h, selectedDate, isCheckinLogged(checkin))) continue;
       todayTotalCount++;
-      if (isCompleted) todayCompletedCount++;
+      if (checkin?.completed) todayCompletedCount++;
     }
     const todayCompletionRate =
       todayTotalCount > 0 ? Math.round((todayCompletedCount / todayTotalCount) * 100) : 0;
