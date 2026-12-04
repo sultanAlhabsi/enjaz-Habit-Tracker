@@ -1076,6 +1076,11 @@ export const deduplicateLocalHabits = async (): Promise<DeduplicateResult> => {
   return runSerialized(
     async (db) => {
       sqliteAttempted = true;
+      // Save functions replace mirror entries with new objects and queue their SQLite write
+      // behind this operation. An entry missing from these sets was saved during the merge,
+      // and its write will land after it, so the mirror keeps that entry as written.
+      const habitsBeforeMerge = new Set(memoryHabits);
+      const checkinsBeforeMerge = new Set(memoryCheckins);
       let mergedHabitsCount = 0;
       let migratedCheckinsCount = 0;
       // What the merge changes, so the memory mirror can follow the commit row by row.
@@ -1084,7 +1089,7 @@ export const deduplicateLocalHabits = async (): Promise<DeduplicateResult> => {
       const removedCheckinIds = new Set<string>();
       const foldedCheckins = new Map<
         string,
-        { completed: boolean; count: number; note?: string; updatedAt: string }
+        { completed: boolean; count: number; note?: string }
       >();
 
       const habitRows = await db.getAllAsync<{
@@ -1165,7 +1170,6 @@ export const deduplicateLocalHabits = async (): Promise<DeduplicateResult> => {
                   completed: mergedCompleted === 1,
                   count: mergedCount,
                   note: mergedNote || undefined,
-                  updatedAt: canonicalCheckin.updated_at,
                 });
                 removedCheckinIds.add(dc.id);
               } else {
@@ -1193,29 +1197,24 @@ export const deduplicateLocalHabits = async (): Promise<DeduplicateResult> => {
       });
 
       // Apply the committed merge to the memory mirror in the same tick as the commit, and only
-      // to the rows it changed. Replacing the mirror with a fresh read instead would drop any
-      // save that lands while that read is in flight. A folded row the user changed during the
-      // merge keeps the change, because that save reaches SQLite after this operation.
+      // to the entries it changed that existed before it. Replacing the mirror with a fresh read
+      // instead would drop any save that lands while that read is in flight.
       if (retiredHabitIds.size > 0) {
-        memoryHabits = memoryHabits.filter((h) => !retiredHabitIds.has(h.id));
-        memoryCheckins = memoryCheckins
-          .filter((c) => !removedCheckinIds.has(c.id))
-          .map((c) => {
-            const habitId = movedCheckins.get(c.id) ?? c.habitId;
-            const folded = foldedCheckins.get(c.id);
-            if (folded && folded.updatedAt === c.updatedAt) {
-              return {
-                ...c,
-                habitId,
-                completed: folded.completed,
-                count: folded.count,
-                note: folded.note,
-              };
-            }
-            return habitId === c.habitId ? c : { ...c, habitId };
-          })
-          .filter((c) => !retiredHabitIds.has(c.habitId));
+        memoryHabits = memoryHabits.filter(
+          (h) => !(retiredHabitIds.has(h.id) && habitsBeforeMerge.has(h))
+        );
+        memoryCheckins = memoryCheckins.flatMap((c) => {
+          if (!checkinsBeforeMerge.has(c)) return [c];
+          if (removedCheckinIds.has(c.id)) return [];
+          const habitId = movedCheckins.get(c.id) ?? c.habitId;
+          if (retiredHabitIds.has(habitId)) return [];
+          const folded = foldedCheckins.get(c.id);
+          if (folded) return [{ ...c, ...folded, habitId }];
+          return [habitId === c.habitId ? c : { ...c, habitId }];
+        });
         retiredHabitIds.forEach((id) => {
+          // A duplicate re-saved during the merge is written back to SQLite after it.
+          if (memoryHabits.some((h) => h.id === id)) return;
           if (!memoryDeletedHabitIds.includes(id)) memoryDeletedHabitIds.push(id);
         });
       }
