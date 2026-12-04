@@ -20,6 +20,7 @@ import { Button } from '../components/common/Button';
 import { useTheme } from '../theme/ThemeContext';
 import { appAlert } from '../services/alertService';
 import { triggerLightHaptic, triggerSuccessHaptic } from '../utils/haptics';
+import { getAppVersion } from '../utils/appInfo';
 
 interface ContactScreenProps {
   navigation: any;
@@ -42,7 +43,7 @@ const CATEGORIES: CategoryOption[] = [
 ];
 
 const DEVELOPER_EMAIL = 'ssultan.j2@gmail.com';
-const APP_VERSION = '1.0.0';
+const APP_VERSION = getAppVersion() ?? 'غير معروف';
 
 export const ContactScreen: React.FC<ContactScreenProps> = ({ navigation }) => {
   const insets = useSafeAreaInsets();

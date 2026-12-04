@@ -9,6 +9,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   Linking,
+  Share,
 } from 'react-native';
 import { appAlert } from '../services/alertService';
 import { Text } from '../components/common/AppText';
@@ -36,6 +37,8 @@ import {
 import { toArabicNumerals, formatArabicCount } from '../utils/habitUtils';
 import { inspectAndParseLoopDatabase, ConvertedLoopData } from '../services/loopImportService';
 import { triggerLightHaptic } from '../utils/haptics';
+import { formatAppVersionLabel, getAppVersion } from '../utils/appInfo';
+import { buildAppShareMessage, openStoreForRating } from '../utils/appPromotion';
 import {
   isPreviewTelemetryTestingAllowed,
   sendTelemetryVerificationError,
@@ -196,6 +199,23 @@ export const SettingsScreen: React.FC = () => {
           { text: 'فتح إعدادات الهاتف', onPress: () => Linking.openSettings() },
         ]
       );
+    }
+  };
+
+  const handleRateApp = async () => {
+    triggerLightHaptic();
+    const opened = await openStoreForRating(Linking.openURL);
+    if (!opened) {
+      appAlert('تعذر فتح المتجر', 'لم نتمكن من فتح صفحة إنجاز في Google Play على جهازك.');
+    }
+  };
+
+  const handleShareApp = async () => {
+    triggerLightHaptic();
+    try {
+      await Share.share({ message: buildAppShareMessage() });
+    } catch (error) {
+      console.warn('Share app error:', error);
     }
   };
 
@@ -701,6 +721,22 @@ export const SettingsScreen: React.FC = () => {
           />
 
           <SettingRow
+            iconName="star-outline"
+            title="قيّم التطبيق"
+            description="تقييمك في Google Play يساعد غيرك على اكتشاف إنجاز"
+            type="link"
+            onPress={handleRateApp}
+          />
+
+          <SettingRow
+            iconName="share-social-outline"
+            title="شارك التطبيق"
+            description="أرسل إنجاز لأصدقائك وعائلتك"
+            type="link"
+            onPress={handleShareApp}
+          />
+
+          <SettingRow
             iconName="bug-outline"
             title="إرسال تقارير الأعطال لتحسين التطبيق"
             description="تقارير تقنية اختيارية للأعطال والأداء دون إرسال أسماء عاداتك أو ملاحظاتك"
@@ -838,7 +874,7 @@ export const SettingsScreen: React.FC = () => {
               },
             ]}
           >
-            إنجاز • الإصدار ١.٠.٠
+            {formatAppVersionLabel(getAppVersion())}
           </Text>
           <Text
             style={[
