@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback, useRef, useDeferredValue } from 'react';
+import React, { useState, useMemo, useCallback, useRef } from 'react';
 import {
   View,
   StyleSheet,
@@ -223,18 +223,18 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
     };
   }, [dueHabits, checkinsMap, selectedDate]);
 
-  // The list filters against a deferred copy of the query: the TextInput updates on every
-  // keystroke, and the list re-render runs right after without blocking typing.
-  const deferredSearchQuery = useDeferredValue(searchQuery);
-  const isSearchActive = Boolean(deferredSearchQuery.trim());
+  // The list filters against the live query, not a useDeferredValue copy. FlashList 2.0.3
+  // reads data[index] without a bounds check, and with a deferred data source closing the
+  // search while it showed results crashed the list on a device.
+  const isSearchActive = Boolean(searchQuery.trim());
 
   // Base habits for rendering (memoized)
   const baseHabits = useMemo(() => {
     if (isSearchActive) {
-      return filterHabitsByQuery(activeUnarchivedHabits, deferredSearchQuery);
+      return filterHabitsByQuery(activeUnarchivedHabits, searchQuery);
     }
     return dueHabits;
-  }, [isSearchActive, activeUnarchivedHabits, deferredSearchQuery, dueHabits]);
+  }, [isSearchActive, activeUnarchivedHabits, searchQuery, dueHabits]);
 
   // Category-filtered habits (memoized)
   const categoryFilteredHabits = useMemo(() => {
@@ -610,7 +610,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
           <EmptyState
             icon="search-outline"
             title="لم يتم العثور على نتائج"
-            description={`لا توجد عادات مطابقة للبحث "${deferredSearchQuery}"`}
+            description={`لا توجد عادات مطابقة للبحث "${searchQuery}"`}
             actionTitle="مسح البحث"
             onActionPress={() => setSearchQuery('')}
           />
@@ -648,7 +648,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
     sortedFilteredHabits.length,
     selectedCategory,
     categoryFilteredHabits.length,
-    deferredSearchQuery,
+    searchQuery,
     filter,
   ]);
 
