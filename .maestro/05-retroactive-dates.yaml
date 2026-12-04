@@ -38,11 +38,17 @@ tags:
 - extendedWaitUntil:
     visible: 'تسجيل إتمام MaestroR'
     timeout: 5000
-- copyTextFrom: '.* من .* مكتملة'
-- runScript:
-    file: scripts/read-progress.js
-    env:
-      KEY: yesterday_before
+# With no other habit due yesterday the card reads "لا توجد عادات": 0 of 0.
+- evalScript: ${output.yesterday_before_done = 0, output.yesterday_before_total = 0}
+- runFlow:
+    when:
+      visible: '.* من .* مكتملة'
+    commands:
+      - copyTextFrom: '.* من .* مكتملة'
+      - runScript:
+          file: scripts/read-progress.js
+          env:
+            KEY: yesterday_before
 - tapOn: 'تسجيل إتمام MaestroR'
 - extendedWaitUntil:
     visible: 'إلغاء إتمام MaestroR'

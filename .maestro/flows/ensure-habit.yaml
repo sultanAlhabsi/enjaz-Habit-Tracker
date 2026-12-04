@@ -7,6 +7,13 @@ appId: com.enjaz.habittracker.preview
     file: search-habits.yaml
     env:
       QUERY: ${NAME}
+# The search also matches descriptions; scroll through the results before
+# deciding the habit is missing.
+- scrollUntilVisible:
+    element: 'تفاصيل عادة ${NAME}'
+    direction: DOWN
+    timeout: 8000
+    optional: true
 - evalScript: ${output.HABIT_MISSING = true}
 - runFlow:
     when:
@@ -26,6 +33,7 @@ appId: com.enjaz.habittracker.preview
           file: search-habits.yaml
           env:
             QUERY: ${NAME}
-- extendedWaitUntil:
-    visible: 'تفاصيل عادة ${NAME}'
-    timeout: 10000
+- scrollUntilVisible:
+    element: 'تفاصيل عادة ${NAME}'
+    direction: DOWN
+    timeout: 15000
