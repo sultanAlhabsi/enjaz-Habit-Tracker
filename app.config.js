@@ -152,7 +152,7 @@ module.exports = ({ config }) => {
     ...config,
     name: isPreviewBuild ? 'إنجاز (معاينة)' : 'إنجاز - تتبع العادات',
     slug: 'enjaz-habit-tracker',
-    version: '1.0.4',
+    version: '1.0.5',
     orientation: 'portrait',
     icon: './assets/icon.png',
     userInterfaceStyle: 'automatic',
