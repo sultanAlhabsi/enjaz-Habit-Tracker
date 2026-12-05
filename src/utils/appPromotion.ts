@@ -17,13 +17,16 @@ export const buildAppShareMessage = (): string =>
 /**
  * Opens the Play Store app on the listing, or the web listing when the Play
  * Store app is missing. Resolves false when neither could be opened.
+ *
+ * Takes the Linking object rather than its openURL function: React Native's
+ * Linking.openURL reads `this`, so a detached copy throws on every call.
  */
-export const openStoreForRating = async (
-  openUrl: (url: string) => Promise<unknown>
-): Promise<boolean> => {
+export const openStoreForRating = async (linking: {
+  openURL: (url: string) => Promise<unknown>;
+}): Promise<boolean> => {
   for (const url of [PLAY_STORE_MARKET_URL, PLAY_STORE_URL]) {
     try {
-      await openUrl(url);
+      await linking.openURL(url);
       return true;
     } catch {
       // Try the next way of reaching the listing.

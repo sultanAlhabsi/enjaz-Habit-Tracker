@@ -204,7 +204,7 @@ export const SettingsScreen: React.FC = () => {
 
   const handleRateApp = async () => {
     triggerLightHaptic();
-    const opened = await openStoreForRating(Linking.openURL);
+    const opened = await openStoreForRating(Linking);
     if (!opened) {
       appAlert('تعذر فتح المتجر', 'لم نتمكن من فتح صفحة إنجاز في Google Play على جهازك.');
     }
