@@ -1,0 +1,76 @@
+# Remove the habits the suite creates (MaestroA, MaestroT, MaestroE, MaestroR),
+# active or archived. Never touches any other habit. Both lists are filtered by
+# name first, so test habits below the fold are found too.
+appId: com.enjaz.habittracker.preview
+---
+- runFlow: launch.yaml
+- runFlow:
+    file: search-habits.yaml
+    env:
+      QUERY: 'Maestro'
+# The search also matches descriptions, so other habits may fill the screen:
+# scroll through the results to the next test habit before each deletion.
+- scrollUntilVisible:
+    element: 'خيارات سريعة لعادة Maestro[ATER]'
+    direction: DOWN
+    timeout: 8000
+    optional: true
+- repeat:
+    while:
+      visible: 'خيارات سريعة لعادة Maestro[ATER]'
+    commands:
+      - runFlow:
+          file: delete-habit.yaml
+          env:
+            NAME: 'Maestro[ATER]'
+      - scrollUntilVisible:
+          element: 'خيارات سريعة لعادة Maestro[ATER]'
+          direction: DOWN
+          timeout: 8000
+          optional: true
+- tapOn: 'إغلاق البحث'
+- runFlow:
+    file: go-tab.yaml
+    env:
+      TAB: 'الإعدادات'
+- scrollUntilVisible:
+    element: 'العادات المؤرشفة.*'
+    direction: DOWN
+- tapOn: 'العادات المؤرشفة.*'
+# The archive screen has a back button; Settings does not.
+- extendedWaitUntil:
+    visible: 'رجوع'
+    timeout: 10000
+# The archive search only shows when the archive is not empty.
+- runFlow:
+    when:
+      visible: 'البحث في الأرشيف'
+    commands:
+      - tapOn: 'البحث في الأرشيف'
+      - tapOn: 'بحث في العادات المؤرشفة.*'
+      - inputText: 'Maestro'
+      - hideKeyboard
+# Match the card label "تفاصيل عادة <name>", never text that may appear in a
+# description, and scroll through the results the same way.
+- scrollUntilVisible:
+    element: 'تفاصيل عادة Maestro[ATER]'
+    direction: DOWN
+    timeout: 8000
+    optional: true
+- repeat:
+    while:
+      visible: 'تفاصيل عادة Maestro[ATER]'
+    commands:
+      - tapOn:
+          text: 'حذف'
+          below: 'تفاصيل عادة Maestro[ATER]'
+      - tapOn: 'حذف نهائي'
+      - extendedWaitUntil:
+          notVisible: 'حذف نهائي'
+          timeout: 30000
+      - scrollUntilVisible:
+          element: 'تفاصيل عادة Maestro[ATER]'
+          direction: DOWN
+          timeout: 8000
+          optional: true
+- back

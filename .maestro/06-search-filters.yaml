@@ -1,0 +1,73 @@
+# Search, status tabs, category chips and the reorder sheet on the home screen.
+appId: com.enjaz.habittracker.preview
+name: 06-search-filters
+tags:
+  - core
+---
+- runFlow: flows/launch.yaml
+- runFlow:
+    file: flows/ensure-habit.yaml
+    env:
+      NAME: MaestroA
+# ensure-habit leaves the search open; this flow tests the search from scratch.
+- tapOn: 'إغلاق البحث'
+
+# Search by name shows only the match.
+- tapOn: 'البحث عن عادة'
+- tapOn: 'بحث بالاسم أو الوصف.*'
+- inputText: 'MaestroA'
+- extendedWaitUntil:
+    visible: 'تفاصيل عادة MaestroA'
+    timeout: 5000
+- assertNotVisible: 'تفاصيل عادة (?!MaestroA$).*'
+- takeScreenshot: 06-search-match
+
+# A query with no match shows no habit cards.
+- tapOn: 'مسح البحث'
+- inputText: 'zzqqxx'
+- extendedWaitUntil:
+    notVisible: 'تفاصيل عادة .*'
+    timeout: 5000
+- takeScreenshot: 06-search-empty
+- tapOn: 'مسح البحث'
+- hideKeyboard
+- tapOn: 'إغلاق البحث'
+
+# Status tabs: MaestroA is not completed today.
+- tapOn: "المكتملة \\(.*\\)"
+- extendedWaitUntil:
+    notVisible: 'تفاصيل عادة MaestroA'
+    timeout: 5000
+- tapOn: "المتبقية \\(.*\\)"
+- extendedWaitUntil:
+    visible: 'تفاصيل عادة MaestroA'
+    timeout: 5000
+- tapOn: "الكل \\(.*\\)"
+
+# Category chips: the default icon puts MaestroA under "صحة".
+- tapOn: 'روحانية'
+- extendedWaitUntil:
+    notVisible: 'تفاصيل عادة MaestroA'
+    timeout: 5000
+- tapOn: 'صحة'
+- extendedWaitUntil:
+    visible: 'تفاصيل عادة MaestroA'
+    timeout: 5000
+- tapOn: 'الكل'
+
+# Reorder sheet opens, lists the habit, and closes without changes.
+- tapOn: 'ترتيب العادات: .*'
+- tapOn: 'فتح وضع إعادة ترتيب العادات بالسحب والإفلات'
+- extendedWaitUntil:
+    visible: 'مقبض سحب لعادة MaestroA'
+    timeout: 5000
+- takeScreenshot: 06-reorder
+# Close with the system back button. (Two elements share the X label, the
+# full-screen backdrop and the X itself, and Maestro picks the backdrop.)
+- back
+- extendedWaitUntil:
+    notVisible: 'مقبض سحب لعادة MaestroA'
+    timeout: 5000
+- extendedWaitUntil:
+    visible: 'إضافة عادة جديدة'
+    timeout: 5000

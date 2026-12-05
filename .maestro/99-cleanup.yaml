@@ -1,0 +1,7 @@
+# Delete every Maestro* habit created by the suite.
+appId: com.enjaz.habittracker.preview
+name: 99-cleanup
+tags:
+  - cleanup
+---
+- runFlow: flows/cleanup.yaml

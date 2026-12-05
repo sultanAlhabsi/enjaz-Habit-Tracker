@@ -1,0 +1,8 @@
+# Tap a bottom tab of the app (env TAB). The system navigation bar also has a
+# "الرئيسية" (home) button, so we only match elements above it.
+appId: com.enjaz.habittracker.preview
+---
+- tapOn:
+    text: ${TAB}
+    above:
+      id: 'com.android.systemui:id/navigation_bar_frame'

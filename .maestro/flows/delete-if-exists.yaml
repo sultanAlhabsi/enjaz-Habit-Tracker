@@ -1,0 +1,16 @@
+# Delete every active habit named exactly ${NAME}, wherever it is in the list.
+appId: com.enjaz.habittracker.preview
+---
+- runFlow:
+    file: search-habits.yaml
+    env:
+      QUERY: ${NAME}
+- repeat:
+    while:
+      visible: 'خيارات سريعة لعادة ${NAME}'
+    commands:
+      - runFlow:
+          file: delete-habit.yaml
+          env:
+            NAME: ${NAME}
+- tapOn: 'إغلاق البحث'

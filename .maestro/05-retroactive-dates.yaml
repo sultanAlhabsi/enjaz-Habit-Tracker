@@ -1,0 +1,102 @@
+# Date strip: past and future days. Past days list active habits (even ones
+# created later) so they can be logged retroactively; future days refuse
+# check-ins.
+appId: com.enjaz.habittracker.preview
+name: 05-retroactive-dates
+tags:
+  - core
+---
+- runFlow: flows/launch.yaml
+# The yesterday checks need a habit created today, so drop a MaestroR left by
+# an earlier run (it would already be due yesterday) and create a fresh one.
+- runFlow:
+    file: flows/delete-if-exists.yaml
+    env:
+      NAME: MaestroR
+- runFlow:
+    file: flows/create-habit.yaml
+    env:
+      NAME: MaestroR
+# Work through the search: MaestroR comes to the top of the list, and the date
+# strip and the progress counter stay visible above it.
+- runFlow:
+    file: flows/search-habits.yaml
+    env:
+      QUERY: MaestroR
+- runScript: scripts/day-labels.js
+
+# Tomorrow: the check button is disabled for a future date.
+- tapOn: ${output.TOMORROW}
+- extendedWaitUntil:
+    visible: "لا يمكن تسجيل إنجاز لتاريخ مستقبلي \\(MaestroR\\)"
+    timeout: 5000
+- takeScreenshot: 05-tomorrow
+
+# Yesterday: MaestroR is listed (so it can be logged retroactively) but, as it
+# was created today, it does not count in yesterday's "X من Y" until logged.
+- tapOn: ${output.YESTERDAY}
+- extendedWaitUntil:
+    visible: 'تسجيل إتمام MaestroR'
+    timeout: 5000
+# With no other habit due yesterday the card reads "لا توجد عادات": 0 of 0.
+- evalScript: ${output.yesterday_before_done = 0, output.yesterday_before_total = 0}
+- runFlow:
+    when:
+      visible: '.* من .* مكتملة'
+    commands:
+      - copyTextFrom: '.* من .* مكتملة'
+      - runScript:
+          file: scripts/read-progress.js
+          env:
+            KEY: yesterday_before
+- tapOn: 'تسجيل إتمام MaestroR'
+- extendedWaitUntil:
+    visible: 'إلغاء إتمام MaestroR'
+    timeout: 3000
+- takeScreenshot: 05-yesterday-logged
+# Once logged, it joins yesterday's progress: both numbers go up by one.
+- copyTextFrom: '.* من .* مكتملة'
+- runScript:
+    file: scripts/read-progress.js
+    env:
+      KEY: yesterday_after
+- assertTrue:
+    condition: ${output.yesterday_after_total == output.yesterday_before_total + 1}
+    label: "Logging MaestroR yesterday adds it to yesterday's total"
+- assertTrue:
+    condition: ${output.yesterday_after_done == output.yesterday_before_done + 1}
+    label: "Logging MaestroR yesterday adds it to yesterday's completed count"
+
+# Today is not affected by yesterday's check-in.
+- tapOn: ${output.TODAY}
+- extendedWaitUntil:
+    visible: 'تسجيل إتمام MaestroR'
+    timeout: 5000
+
+# The retroactive check-in persists across a restart.
+- runFlow: flows/launch.yaml
+- runFlow:
+    file: flows/search-habits.yaml
+    env:
+      QUERY: MaestroR
+- tapOn: ${output.YESTERDAY}
+- extendedWaitUntil:
+    visible: 'إلغاء إتمام MaestroR'
+    timeout: 5000
+# Undo it so later flows start from a clean MaestroR.
+- tapOn: 'إلغاء إتمام MaestroR'
+- extendedWaitUntil:
+    visible: 'تسجيل إتمام MaestroR'
+    timeout: 3000
+- tapOn: ${output.TODAY}
+
+# Week navigation buttons move the strip and come back.
+- tapOn: 'الأسبوع السابق'
+- assertVisible:
+    text: 'الأسبوع التالي'
+    enabled: true
+- tapOn: 'الأسبوع التالي'
+- tapOn: ${output.TODAY}
+- extendedWaitUntil:
+    visible: 'تسجيل إتمام MaestroR'
+    timeout: 5000

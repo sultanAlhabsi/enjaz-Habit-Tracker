@@ -8,6 +8,7 @@ import { Card } from '../common/Card';
 import { ProgressBar } from '../common/ProgressBar';
 import {
   calculateCategoryAnalytics,
+  formatArabicCompletionsCount,
   formatArabicCount,
   toArabicNumerals,
 } from '../../utils/habitUtils';
@@ -180,7 +181,7 @@ export const CategoryPerformanceCard: React.FC<CategoryPerformanceCardProps> = R
                             { color: theme.textMuted, fontSize: 10, marginTop: 1 },
                           ]}
                         >
-                          ({toArabicNumerals(item.totalCheckins)} إنجاز)
+                          ({formatArabicCompletionsCount(item.totalCheckins)})
                         </Text>
                       </View>
                     ) : (

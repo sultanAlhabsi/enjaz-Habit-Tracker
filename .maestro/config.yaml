@@ -1,0 +1,19 @@
+# Maestro workspace config for Enjaz E2E tests.
+# Runs against the PREVIEW build only (com.enjaz.habittracker.preview).
+flows:
+  - '*.yaml'
+executionOrder:
+  continueOnFailure: true
+  flowsOrder:
+    - 00-precleanup
+    - 01-smoke-navigation
+    - 02-habit-lifecycle
+    - 03-template-quantity-edit
+    - 04-details-notes
+    - 05-retroactive-dates
+    - 06-search-filters
+    - 07-archive-restore
+    - 08-statistics
+    - 09-settings
+    - 10-note-input-visible
+    - 99-cleanup

@@ -1,0 +1,12 @@
+# Delete the active habit whose quick-actions label matches ${NAME} (regex).
+appId: com.enjaz.habittracker.preview
+---
+- tapOn: 'خيارات سريعة لعادة ${NAME}'
+- scrollUntilVisible:
+    element: 'حذف العادة نهائيًا'
+    direction: DOWN
+- tapOn: 'حذف العادة نهائيًا'
+- tapOn: 'حذف نهائي'
+- extendedWaitUntil:
+    visible: 'إضافة عادة جديدة'
+    timeout: 30000

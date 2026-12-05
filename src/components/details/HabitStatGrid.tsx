@@ -4,7 +4,11 @@ import { Text } from '../common/AppText';
 import { HabitStats, HabitFrequency } from '../../types/habit';
 import { useTheme } from '../../theme/ThemeContext';
 import { Card } from '../common/Card';
-import { formatHabitStreakArabic, toArabicNumerals } from '../../utils/habitUtils';
+import {
+  formatArabicTimesCount,
+  formatHabitStreakArabic,
+  toArabicNumerals,
+} from '../../utils/habitUtils';
 
 interface HabitStatGridProps {
   stats: HabitStats;
@@ -29,7 +33,9 @@ export const HabitStatGrid: React.FC<HabitStatGridProps> = React.memo(
         value:
           totalLoggedUnits !== undefined && totalLoggedUnits > 0
             ? `${toArabicNumerals(totalLoggedUnits)} ${unit || ''}`
-            : `${toArabicNumerals(stats.totalCompletions)} ${unit || 'مرة'}`,
+            : unit && unit !== 'مرة'
+              ? `${toArabicNumerals(stats.totalCompletions)} ${unit}`
+              : formatArabicTimesCount(stats.totalCompletions),
       },
       { title: 'نسبة الالتزام', value: `${toArabicNumerals(stats.completionRate)}٪` },
     ];

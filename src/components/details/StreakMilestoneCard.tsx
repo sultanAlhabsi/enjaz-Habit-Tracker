@@ -51,7 +51,9 @@ export const StreakMilestoneCard: React.FC<StreakMilestoneCardProps> = React.mem
               <Text
                 style={[typography.caption, { color: theme.textSecondary, textAlign: 'right' }]}
               >
-                {currentTier.name} ({currentTier.days} {currentTier.days === 1 ? 'يوم' : 'أيام'})
+                {currentTier.days > 0
+                  ? `${currentTier.name} (${formatArabicDaysCount(currentTier.days)})`
+                  : currentTier.name}
               </Text>
             </View>
           </View>
@@ -96,7 +98,7 @@ export const StreakMilestoneCard: React.FC<StreakMilestoneCardProps> = React.mem
             <View style={styles.progressLabels}>
               <Text style={[typography.caption, { color: theme.text, fontWeight: '600' }]}>
                 المحطة القادمة: {nextMilestone.tier.name} (
-                {toArabicNumerals(nextMilestone.tier.days)} يوم)
+                {formatArabicDaysCount(nextMilestone.tier.days)})
               </Text>
               <Text style={[typography.caption, { color: accentColor, fontWeight: '700' }]}>
                 {toArabicNumerals(progressPercent)}٪

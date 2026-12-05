@@ -1,0 +1,27 @@
+# Create a simple daily habit named ${NAME} from the home screen, and confirm it
+# was saved by finding it with the search (the list itself may be long).
+appId: com.enjaz.habittracker.preview
+---
+- tapOn: 'إضافة عادة جديدة'
+- extendedWaitUntil:
+    visible: 'عادة جديدة'
+    timeout: 10000
+- runFlow: discard-test-draft.yaml
+- tapOn: 'اسم العادة.*'
+- inputText: ${NAME}
+- hideKeyboard
+- tapOn: 'إنشاء العادة'
+- extendedWaitUntil:
+    visible: 'إضافة عادة جديدة'
+    timeout: 10000
+- runFlow:
+    file: search-habits.yaml
+    env:
+      QUERY: ${NAME}
+# The search also matches descriptions; scroll through the results if needed.
+# Closing the search afterwards resets the list to the top.
+- scrollUntilVisible:
+    element: 'تفاصيل عادة ${NAME}'
+    direction: DOWN
+    timeout: 15000
+- tapOn: 'إغلاق البحث'
