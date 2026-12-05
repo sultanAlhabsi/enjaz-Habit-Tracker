@@ -6,16 +6,32 @@ tags:
   - core
 ---
 - runFlow: flows/launch.yaml
-- copyTextFrom: '.* من .* مكتملة'
-- runScript:
-    file: scripts/read-progress.js
+# Start without a MaestroA from an earlier, interrupted run.
+- runFlow:
+    file: flows/delete-if-exists.yaml
     env:
-      KEY: before
+      NAME: MaestroA
+# With no habits for today the card reads "لا توجد عادات" instead of a counter.
+- evalScript: ${output.before_done = 0, output.before_total = 0}
+- runFlow:
+    when:
+      visible: '.* من .* مكتملة'
+    commands:
+      - copyTextFrom: '.* من .* مكتملة'
+      - runScript:
+          file: scripts/read-progress.js
+          env:
+            KEY: before
 
 - runFlow:
     file: flows/create-habit.yaml
     env:
       NAME: MaestroA
+# Filter to MaestroA; the counter stays visible above the results.
+- runFlow:
+    file: flows/search-habits.yaml
+    env:
+      QUERY: MaestroA
 - takeScreenshot: 02-created
 
 # The new habit is counted but not completed.
@@ -49,6 +65,10 @@ tags:
 # Persistence: kill and relaunch, the completion must still be there.
 - stopApp
 - runFlow: flows/launch.yaml
+- runFlow:
+    file: flows/search-habits.yaml
+    env:
+      QUERY: MaestroA
 - assertVisible: 'إلغاء إتمام MaestroA'
 - takeScreenshot: 02-after-restart
 

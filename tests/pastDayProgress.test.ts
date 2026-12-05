@@ -68,3 +68,40 @@ test('the shared summary of a past day does not list a habit created later', () 
   assert.ok(text.includes('قراءة'));
   assert.ok(!text.includes('مشي'), text);
 });
+
+test('past-day progress counts a later habit with a partial log that day, as not completed', () => {
+  const partial: HabitCheckin = {
+    id: 'newer-partial',
+    habitId: 'newer',
+    date: PAST_DAY,
+    completed: false,
+    count: 1,
+  };
+  const checkins = [doneOn('older', PAST_DAY), partial];
+  const counted = getProgressHabitsForDate([older, newer], checkins, PAST_DAY);
+  assert.deepEqual(counted.map((h) => h.id).sort(), ['newer', 'older']);
+
+  const stats = calculateOverallStats([older, newer], checkins, PAST_DAY);
+  assert.equal(stats.todayTotalCount, 2);
+  assert.equal(stats.todayCompletedCount, 1);
+});
+
+test('a note alone on a past day does not count a later habit', () => {
+  const noteOnly: HabitCheckin = {
+    id: 'newer-note',
+    habitId: 'newer',
+    date: PAST_DAY,
+    completed: false,
+    count: 0,
+    note: 'ملاحظة',
+  };
+  const counted = getProgressHabitsForDate(
+    [older, newer],
+    [doneOn('older', PAST_DAY), noteOnly],
+    PAST_DAY
+  );
+  assert.deepEqual(
+    counted.map((h) => h.id),
+    ['older']
+  );
+});

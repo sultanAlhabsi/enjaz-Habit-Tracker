@@ -1,10 +1,39 @@
 # Make sure an active daily habit named ${NAME} exists (creates it if missing),
-# so each test can run on its own.
+# so each test can run on its own. Leaves the home search open and filtered to
+# ${NAME}, so its card is at the top of the list whatever the list's length.
 appId: com.enjaz.habittracker.preview
 ---
 - runFlow:
-    when:
-      notVisible: 'تفاصيل عادة ${NAME}'
-    file: create-habit.yaml
+    file: search-habits.yaml
     env:
-      NAME: ${NAME}
+      QUERY: ${NAME}
+# The search also matches descriptions; scroll through the results before
+# deciding the habit is missing.
+- scrollUntilVisible:
+    element: 'تفاصيل عادة ${NAME}'
+    direction: DOWN
+    timeout: 8000
+    optional: true
+- evalScript: ${output.HABIT_MISSING = true}
+- runFlow:
+    when:
+      visible: 'تفاصيل عادة ${NAME}'
+    commands:
+      - evalScript: ${output.HABIT_MISSING = false}
+- runFlow:
+    when:
+      true: ${output.HABIT_MISSING}
+    commands:
+      - tapOn: 'إغلاق البحث'
+      - runFlow:
+          file: create-habit.yaml
+          env:
+            NAME: ${NAME}
+      - runFlow:
+          file: search-habits.yaml
+          env:
+            QUERY: ${NAME}
+- scrollUntilVisible:
+    element: 'تفاصيل عادة ${NAME}'
+    direction: DOWN
+    timeout: 15000

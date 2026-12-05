@@ -875,16 +875,23 @@ export const getHabitsForDate = (
 };
 
 /**
+ * A check-in "logs" a habit on its day when it is completed or records some
+ * quantity (a partial count). A note alone does not.
+ */
+export const isCheckinLogged = (checkin: HabitCheckin | undefined | null): boolean =>
+  Boolean(checkin && (checkin.completed || checkin.count > 0));
+
+/**
  * Whether a habit counts toward the "X من Y مكتملة" progress of dateStr: it was
- * due that day (created on or before it), or it was actually logged that day.
- * Habits that getHabitsForDate lists on a past day only so they can be logged
- * retroactively do not count until they are logged.
+ * due that day (created on or before it), or it was logged that day (see
+ * isCheckinLogged). Habits that getHabitsForDate lists on a past day only so
+ * they can be logged retroactively do not count until they are logged.
  */
 export const countsTowardDayProgress = (
   habit: Habit,
   dateStr: string,
-  isCompletedThatDay: boolean
-): boolean => isCompletedThatDay || isHabitDueOnDate(habit, dateStr, true);
+  isLoggedThatDay: boolean
+): boolean => isLoggedThatDay || isHabitDueOnDate(habit, dateStr, true);
 
 /**
  * Habits that make up the daily progress of dateStr (see countsTowardDayProgress).
@@ -894,11 +901,11 @@ export const getProgressHabitsForDate = (
   allCheckins: HabitCheckin[],
   dateStr: string
 ): Habit[] => {
-  const completedHabitIdsOnDate = new Set(
-    allCheckins.filter((c) => c.date === dateStr && c.completed).map((c) => c.habitId)
+  const loggedHabitIdsOnDate = new Set(
+    allCheckins.filter((c) => c.date === dateStr && isCheckinLogged(c)).map((c) => c.habitId)
   );
   return getHabitsForDate(habits, allCheckins, dateStr).filter((h) =>
-    countsTowardDayProgress(h, dateStr, completedHabitIdsOnDate.has(h.id))
+    countsTowardDayProgress(h, dateStr, loggedHabitIdsOnDate.has(h.id))
   );
 };
 

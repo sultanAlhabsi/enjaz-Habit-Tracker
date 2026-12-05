@@ -14,7 +14,24 @@ tags:
     visible: 'المظهر والتفضيلات'
     timeout: 10000
 
-# Dark theme, then back to light (the preview app's current choice).
+# Remember the theme that is selected now, so it can be put back at the end.
+- evalScript: ${output.ORIGINAL_THEME = 'اختيار مظهر فاتح'}
+- runFlow:
+    when:
+      visible:
+        text: 'اختيار مظهر داكن'
+        selected: true
+    commands:
+      - evalScript: ${output.ORIGINAL_THEME = 'اختيار مظهر داكن'}
+- runFlow:
+    when:
+      visible:
+        text: 'اختيار مظهر تلقائي'
+        selected: true
+    commands:
+      - evalScript: ${output.ORIGINAL_THEME = 'اختيار مظهر تلقائي'}
+
+# Switch to dark, then to light, then back to the original theme.
 - tapOn: 'اختيار مظهر داكن'
 - assertVisible:
     text: 'اختيار مظهر داكن'
@@ -24,23 +41,47 @@ tags:
 - assertVisible:
     text: 'اختيار مظهر فاتح'
     selected: true
+- tapOn: ${output.ORIGINAL_THEME}
+- assertVisible:
+    text: ${output.ORIGINAL_THEME}
+    selected: true
 
-# Haptics toggle flips and flips back.
-- assertVisible:
-    text: 'التفاعل اللمسي'
-    checked: true
-- tapOn:
-    text: 'التفاعل اللمسي'
-    checked: true
-- assertVisible:
-    text: 'التفاعل اللمسي'
-    checked: false
-- tapOn:
-    text: 'التفاعل اللمسي'
-    checked: false
-- assertVisible:
-    text: 'التفاعل اللمسي'
-    checked: true
+# Haptics toggle flips and flips back, whichever state it starts in.
+- runFlow:
+    when:
+      visible:
+        text: 'التفاعل اللمسي'
+        checked: true
+    commands:
+      - tapOn:
+          text: 'التفاعل اللمسي'
+          checked: true
+      - assertVisible:
+          text: 'التفاعل اللمسي'
+          checked: false
+      - tapOn:
+          text: 'التفاعل اللمسي'
+          checked: false
+      - assertVisible:
+          text: 'التفاعل اللمسي'
+          checked: true
+      - evalScript: ${output.HAPTICS_CHECKED = true}
+- runFlow:
+    when:
+      true: ${output.HAPTICS_CHECKED != true}
+    commands:
+      - tapOn:
+          text: 'التفاعل اللمسي'
+          checked: false
+      - assertVisible:
+          text: 'التفاعل اللمسي'
+          checked: true
+      - tapOn:
+          text: 'التفاعل اللمسي'
+          checked: true
+      - assertVisible:
+          text: 'التفاعل اللمسي'
+          checked: false
 
 # Onboarding guide (revisit mode): walk the slides, leave without adding habits.
 - scrollUntilVisible:

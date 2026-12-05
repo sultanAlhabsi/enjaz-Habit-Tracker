@@ -10,7 +10,10 @@ tags:
     file: flows/ensure-habit.yaml
     env:
       NAME: MaestroA
-- tapOn: 'MaestroA'
+# The search field also holds "MaestroA"; the card's name is below the counter.
+- tapOn:
+    text: 'MaestroA'
+    below: 'إنجاز اليوم'
 - extendedWaitUntil:
     visible: 'التفاصيل'
     timeout: 10000
@@ -54,7 +57,10 @@ tags:
 - extendedWaitUntil:
     visible: 'إضافة عادة جديدة'
     timeout: 10000
-- tapOn: 'MaestroA'
+# The search field also holds "MaestroA"; the card's name is below the counter.
+- tapOn:
+    text: 'MaestroA'
+    below: 'إنجاز اليوم'
 - scrollUntilVisible:
     element: '.*Maestro note one.*'
     direction: DOWN
