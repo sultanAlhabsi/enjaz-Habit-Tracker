@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { View, TextInput, StyleSheet, Pressable, Share } from 'react-native';
 import { appAlert } from '../../services/alertService';
 import { Text } from '../common/AppText';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useTheme } from '../../theme/ThemeContext';
 import { Card } from '../common/Card';
 import { Button } from '../common/Button';

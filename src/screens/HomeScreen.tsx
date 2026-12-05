@@ -15,7 +15,7 @@ import {
 import { FlashList, FlashListRef } from '@shopify/flash-list';
 import { appAlert } from '../services/alertService';
 import { Text } from '../components/common/AppText';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import dayjs from 'dayjs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme/ThemeContext';
@@ -231,6 +231,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
     };
   }, [dueHabits, checkinsMap, selectedDate]);
 
+  // The list filters against the live query, not a useDeferredValue copy. FlashList 2.0.3
+  // reads data[index] without a bounds check, and with a deferred data source closing the
+  // search while it showed results crashed the list on a device.
   const isSearchActive = Boolean(searchQuery.trim());
 
   // Base habits for rendering (memoized)

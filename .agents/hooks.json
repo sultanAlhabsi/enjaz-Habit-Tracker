@@ -1,0 +1,30 @@
+{
+  "protect-sensitive-files": {
+    "PreToolUse": [
+      {
+        "matcher": "write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ../scripts/agent-hook.py --platform antigravity --event pre-tool",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  },
+  "post-edit-typecheck": {
+    "PostToolUse": [
+      {
+        "matcher": "write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ../scripts/agent-hook.py --platform antigravity --event post-tool",
+            "timeout": 45
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -5,11 +5,12 @@ import { Button } from '../../src/components/common/Button';
 import { EmptyState } from '../../src/components/common/EmptyState';
 import { ErrorBoundary } from '../../src/components/common/ErrorBoundary';
 
-jest.mock('@expo/vector-icons', () => {
+jest.mock('@expo/vector-icons/Ionicons', () => {
   const ReactActual = require('react');
   const { Text: RNText } = require('react-native');
   return {
-    Ionicons: ({ name }: { name: string }) => ReactActual.createElement(RNText, null, name),
+    __esModule: true,
+    default: ({ name }: { name: string }) => ReactActual.createElement(RNText, null, name),
   };
 });
 

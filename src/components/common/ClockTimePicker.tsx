@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { View, StyleSheet, Pressable, PanResponder } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { Text } from './AppText';
 import { useTheme } from '../../theme/ThemeContext';
 import { parseReminderTime, formatReminderTime } from '../../utils/notificationUtils';

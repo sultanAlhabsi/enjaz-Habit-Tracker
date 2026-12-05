@@ -10,7 +10,7 @@ import Animated, {
   Easing,
   SharedValue,
 } from 'react-native-reanimated';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useAudioPlayer } from 'expo-audio';
 import { useTheme } from '../../theme/ThemeContext';
 

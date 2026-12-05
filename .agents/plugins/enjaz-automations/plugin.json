@@ -1,0 +1,6 @@
+{
+  "name": "enjaz-automations",
+  "displayName": "Enjaz Automations",
+  "description": "Project-specific read-only specialist review subagents for Enjaz Habit Tracker (SQLite/Neon sync integrity and React Native/Reanimated performance).",
+  "version": "1.0.0"
+}

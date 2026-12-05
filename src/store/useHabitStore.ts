@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { Vibration, Linking } from 'react-native';
 import { appAlert } from '../services/alertService.ts';
 import dayjs from 'dayjs';
+import { hasDuplicateHabitNames } from '../utils/habitMerge.ts';
 
 /**
  * Modern non-blocking idle execution helper compatible with React 19 / RN 0.86+
@@ -205,29 +206,57 @@ export const useHabitStore = create<HabitState>((set, get) => ({
       // User requested one-time purge of imported Loop habits
       let activeHabits = habits;
       let activeCheckins = checkins;
+      let loopPurge: Promise<unknown> = Promise.resolve();
       const loopPurgedOnce = allPrefs['loop_habits_purged_v1'] === 'true';
+      const isPurgedLoopId = (id: string) => !loopPurgedOnce && id.startsWith('loop_');
       if (!loopPurgedOnce) {
         const hasLoop = habits.some((h) => h.id.startsWith('loop_'));
         if (hasLoop) {
-          activeHabits = habits.filter((h) => !h.id.startsWith('loop_'));
-          activeCheckins = checkins.filter((c) => !c.habitId.startsWith('loop_'));
-          deleteImportedLoopHabitsRecord().catch((err) =>
+          activeHabits = habits.filter((h) => !isPurgedLoopId(h.id));
+          activeCheckins = checkins.filter((c) => !isPurgedLoopId(c.habitId));
+          loopPurge = deleteImportedLoopHabitsRecord().catch((err) =>
             console.warn('[Store] Background loop purge error:', err)
           );
         }
         setPreference('loop_habits_purged_v1', 'true').catch(() => {});
       }
 
-      // Purge any stale demo checkins generated for today (from previous mock data versions)
+      // Purge any stale demo checkins generated for today (from previous mock data versions).
+      // Runs before the duplicate merge, so a real check-in is never folded into a demo row.
       const todayStr = dayjs().format('YYYY-MM-DD');
       const isDemoTodayCheckin = (c: HabitCheckin) =>
         c.date === todayStr && c.id.startsWith('checkin_');
 
+      let demoPurge: Promise<unknown> = Promise.resolve();
       if (activeCheckins.some(isDemoTodayCheckin)) {
         const staleTodayDemoCheckins = activeCheckins.filter(isDemoTodayCheckin);
         activeCheckins = activeCheckins.filter((c) => !isDemoTodayCheckin(c));
-        for (const dc of staleTodayDemoCheckins) {
-          removeCheckinRecord(dc.habitId, dc.date).catch(() => {});
+        demoPurge = Promise.all(
+          staleTodayDemoCheckins.map((dc) =>
+            removeCheckinRecord(dc.habitId, dc.date).catch(() => {})
+          )
+        );
+      }
+
+      // Merge habits that share a name before the first render, so the store never shows a
+      // duplicate that the merge then deletes from SQLite while the user can still tap it.
+      // The check is in memory; the merge and reload only run on a launch that finds one.
+      if (hasDuplicateHabitNames(activeHabits)) {
+        try {
+          // Let the Loop and demo purges land first, so a loop_ habit is never kept over a user
+          // habit and a merged check-in is never deleted as a demo row.
+          await Promise.all([loopPurge, demoPurge]);
+          const { mergedHabitsCount } = await deduplicateLocalHabits();
+          if (mergedHabitsCount > 0) {
+            const [mergedHabits, mergedCheckins] = await Promise.all([
+              fetchAllHabits(),
+              fetchRecentCheckins(90),
+            ]);
+            activeHabits = mergedHabits.filter((h) => !isPurgedLoopId(h.id));
+            activeCheckins = mergedCheckins.filter((c) => !isPurgedLoopId(c.habitId));
+          }
+        } catch (err) {
+          console.warn('[Store] Startup duplicate merge error:', err);
         }
       }
 
@@ -258,19 +287,18 @@ export const useHabitStore = create<HabitState>((set, get) => ({
 
       // Defer non-critical background jobs until after initial animations/interactions finish
       runWhenIdle(() => {
-        // Run background deduplication without blocking startup
-        deduplicateLocalHabits().catch(() => {});
+        // Synchronize notifications with system schedule in background, from the current
+        // store (already merged above), so a merged-away duplicate's reminder is cancelled.
+        const state = get();
+        rescheduleAllHabitReminders(
+          state.habits,
+          state.notificationsEnabled,
+          state.eveningReminderEnabled,
+          state.eveningReminderTime
+        ).catch((err) => console.warn('[Store] Deferred notification reschedule error:', err));
 
         // Preload sound player ahead of time
         initSound().catch(() => {});
-
-        // Synchronize notifications with system schedule in background
-        rescheduleAllHabitReminders(
-          activeHabits,
-          notificationsEnabled,
-          eveningReminderEnabled,
-          eveningReminderTime
-        ).catch((err) => console.warn('[Store] Deferred notification reschedule error:', err));
 
         // Trigger automatic background sync with Cloud only if configured (Owner build)
         if (isCloudSyncConfigured()) {

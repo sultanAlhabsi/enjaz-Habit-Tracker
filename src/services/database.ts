@@ -1071,10 +1071,26 @@ export interface DeduplicateResult {
  * registers tombstones in deleted_habits, and purges the duplicate records.
  */
 export const deduplicateLocalHabits = async (): Promise<DeduplicateResult> => {
+  let sqliteAttempted = false;
+
   return runSerialized(
     async (db) => {
+      sqliteAttempted = true;
+      // Save functions replace mirror entries with new objects and queue their SQLite write
+      // behind this operation. An entry missing from these sets was saved during the merge,
+      // and its write will land after it, so the mirror keeps that entry as written.
+      const habitsBeforeMerge = new Set(memoryHabits);
+      const checkinsBeforeMerge = new Set(memoryCheckins);
       let mergedHabitsCount = 0;
       let migratedCheckinsCount = 0;
+      // What the merge changes, so the memory mirror can follow the commit row by row.
+      const retiredHabitIds = new Set<string>();
+      const movedCheckins = new Map<string, string>();
+      const removedCheckinIds = new Set<string>();
+      const foldedCheckins = new Map<
+        string,
+        { completed: boolean; count: number; note?: string }
+      >();
 
       const habitRows = await db.getAllAsync<{
         id: string;
@@ -1150,11 +1166,18 @@ export const deduplicateLocalHabits = async (): Promise<DeduplicateResult> => {
                   [mergedCompleted, mergedCount, mergedNote, canonicalCheckin.id]
                 );
                 await db.runAsync('DELETE FROM checkins WHERE id = ?;', [dc.id]);
+                foldedCheckins.set(canonicalCheckin.id, {
+                  completed: mergedCompleted === 1,
+                  count: mergedCount,
+                  note: mergedNote || undefined,
+                });
+                removedCheckinIds.add(dc.id);
               } else {
                 await db.runAsync('UPDATE checkins SET habit_id = ? WHERE id = ?;', [
                   canonical.id,
                   dc.id,
                 ]);
+                movedCheckins.set(dc.id, canonical.id);
                 migratedCheckinsCount++;
               }
             }
@@ -1167,21 +1190,42 @@ export const deduplicateLocalHabits = async (): Promise<DeduplicateResult> => {
 
             // Delete duplicate habit
             await db.runAsync('DELETE FROM habits WHERE id = ?;', [dup.id]);
+            retiredHabitIds.add(dup.id);
             mergedHabitsCount++;
           }
         }
       });
 
-      if (mergedHabitsCount > 0) {
-        const remainingHabits = await fetchAllHabits();
-        const remainingCheckins = await fetchAllCheckins();
-        memoryHabits = remainingHabits;
-        memoryCheckins = remainingCheckins;
+      // Apply the committed merge to the memory mirror in the same tick as the commit, and only
+      // to the entries it changed that existed before it. Replacing the mirror with a fresh read
+      // instead would drop any save that lands while that read is in flight.
+      if (retiredHabitIds.size > 0) {
+        memoryHabits = memoryHabits.filter(
+          (h) => !(retiredHabitIds.has(h.id) && habitsBeforeMerge.has(h))
+        );
+        memoryCheckins = memoryCheckins.flatMap((c) => {
+          if (!checkinsBeforeMerge.has(c)) return [c];
+          if (removedCheckinIds.has(c.id)) return [];
+          const habitId = movedCheckins.get(c.id) ?? c.habitId;
+          if (retiredHabitIds.has(habitId)) return [];
+          const folded = foldedCheckins.get(c.id);
+          if (folded) return [{ ...c, ...folded, habitId }];
+          return [habitId === c.habitId ? c : { ...c, habitId }];
+        });
+        retiredHabitIds.forEach((id) => {
+          // A duplicate re-saved during the merge is written back to SQLite after it.
+          if (memoryHabits.some((h) => h.id === id)) return;
+          if (!memoryDeletedHabitIds.includes(id)) memoryDeletedHabitIds.push(id);
+        });
       }
-
       return { mergedHabitsCount, migratedCheckinsCount };
     },
     () => {
+      // SQLite is open but the merge failed and rolled back: nothing was merged, and the
+      // memory mirror is not the source of truth, so report no merge rather than fake one.
+      if (sqliteAttempted) {
+        return { mergedHabitsCount: 0, migratedCheckinsCount: 0 };
+      }
       let mergedHabitsCount = 0;
       let migratedCheckinsCount = 0;
       const byName = new Map<string, Habit[]>();

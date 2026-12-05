@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, StyleSheet, Pressable, Platform } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { Text } from '../common/AppText';
 import { useTheme, ThemeMode } from '../../theme/ThemeContext';
 import { triggerLightHaptic } from '../../utils/haptics';

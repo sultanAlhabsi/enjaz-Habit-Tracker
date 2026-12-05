@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, StyleSheet, Pressable, ActivityIndicator } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import dayjs from 'dayjs';
 import { Text } from '../common/AppText';
 import { useTheme } from '../../theme/ThemeContext';

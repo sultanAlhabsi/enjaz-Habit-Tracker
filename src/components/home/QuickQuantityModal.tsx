@@ -10,7 +10,7 @@ import {
   ScrollView,
 } from 'react-native';
 import { Text } from '../common/AppText';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { Habit } from '../../types/habit';
 import { useTheme } from '../../theme/ThemeContext';
 import { Button } from '../common/Button';
